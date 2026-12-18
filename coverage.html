@@ -91,21 +91,39 @@
 				
 				<option value="file17">github.com/emer/envs/v2/obj3d/obj3d/main.go (0.0%)</option>
 				
-				<option value="file18">github.com/emer/envs/v2/obj3dsac/obj3dsac.go (9.5%)</option>
+				<option value="file18">github.com/emer/envs/v2/obj3dsac/env.go (12.8%)</option>
 				
-				<option value="file19">github.com/emer/envs/v2/obj3dsac/obj3dsac/main.go (0.0%)</option>
+				<option value="file19">github.com/emer/envs/v2/obj3dsac/obj3dsac.go (10.5%)</option>
 				
-				<option value="file20">github.com/emer/envs/v2/obj3dsac/obj3dsac_env.go (0.0%)</option>
+				<option value="file20">github.com/emer/envs/v2/obj3dsac/obj3dsac/main.go (0.0%)</option>
 				
-				<option value="file21">github.com/emer/envs/v2/saccade/saccade.go (91.5%)</option>
+				<option value="file21">github.com/emer/envs/v2/obj3dsac/objstate.go (0.0%)</option>
 				
-				<option value="file22">github.com/emer/envs/v2/saccade/saccade/main.go (0.0%)</option>
+				<option value="file22">github.com/emer/envs/v2/obj3dsac_cached/obj3dsac_cached.go (0.0%)</option>
 				
-				<option value="file23">github.com/emer/envs/v2/xyhdenv/io.go (16.4%)</option>
+				<option value="file23">github.com/emer/envs/v2/objmorph/grid.go (88.7%)</option>
 				
-				<option value="file24">github.com/emer/envs/v2/xyhdenv/xyhdenv.go (81.0%)</option>
+				<option value="file24">github.com/emer/envs/v2/objmorph/mesh.go (12.6%)</option>
 				
-				<option value="file25">github.com/emer/envs/v2/xyhdenv/xyhdenv/main.go (0.0%)</option>
+				<option value="file25">github.com/emer/envs/v2/objmorph/morph.go (0.0%)</option>
+				
+				<option value="file26">github.com/emer/envs/v2/objmorph/objmorph/main.go (1.5%)</option>
+				
+				<option value="file27">github.com/emer/envs/v2/objmorph/objmorph/overlaps.go (0.0%)</option>
+				
+				<option value="file28">github.com/emer/envs/v2/objmorph/surfnet.go (100.0%)</option>
+				
+				<option value="file29">github.com/emer/envs/v2/objmorph/write.go (26.4%)</option>
+				
+				<option value="file30">github.com/emer/envs/v2/saccade/saccade.go (91.5%)</option>
+				
+				<option value="file31">github.com/emer/envs/v2/saccade/saccade/main.go (0.0%)</option>
+				
+				<option value="file32">github.com/emer/envs/v2/xyhdenv/io.go (16.4%)</option>
+				
+				<option value="file33">github.com/emer/envs/v2/xyhdenv/xyhdenv.go (81.0%)</option>
+				
+				<option value="file34">github.com/emer/envs/v2/xyhdenv/xyhdenv/main.go (0.0%)</option>
 				
 				</select>
 			</div>
@@ -5066,13 +5084,289 @@ func main() {
 }
 </pre>
 		
-		<pre class="file" id="file18" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file18" style="display: none">// Copyright (c) 2025, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package obj3dsac
+
+import (
+        "fmt"
+        "image"
+
+        "cogentcore.org/core/base/errors"
+        "cogentcore.org/core/base/slicesx"
+        "cogentcore.org/core/gpu"
+        "cogentcore.org/core/math32"
+        "cogentcore.org/core/xyz"
+        "cogentcore.org/lab/base/randx"
+        "cogentcore.org/lab/tensor"
+        "github.com/emer/emergent/v2/env"
+        "github.com/emer/emergent/v2/popcode"
+        "github.com/emer/envs/v2/saccade"
+        "github.com/emer/v1vision/v1std"
+        "github.com/emer/v1vision/v1vision"
+)
+
+// TrialState has the state for one data-parallel trial of [Env].
+type TrialState struct {
+
+        // Obj is the object state.
+        Obj ObjState
+
+        // Sac is the saccade state.
+        Sac saccade.Saccade
+
+        // Image is the current rendered image.
+        Image image.Image `display:"-"`
+}
+
+// Env renders 3D objects with saccadic eye movements live (using [Obj3DSac]),
+// for NData trials in parallel, providing the same states as the
+// obj3dsac_cached env, which presents saved renderings.
+// All trials have the same trajectory length, so new objects are loaded
+// for all trials at the same time.
+type Env struct {
+
+        // Name of this environment (Train, Test mode).
+        Name string
+
+        // NData is the number of trials to process in data-parallel.
+        NData int
+
+        // Render has the rendering parameters, the objects, and the scene.
+        // Its Sac params are used for each trial.
+        Render Obj3DSac
+
+        // Trials has NData state per trial for last Step().
+        Trials []TrialState
+
+        // EyePop is the 2D population code for gaussian bump rendering
+        // of eye position.
+        EyePop popcode.TwoD
+
+        // SacPop is the 2d population code for gaussian bump rendering
+        // of saccade plan / execution.
+        SacPop popcode.TwoD
+
+        // ObjVelPop is the 2d population code for gaussian bump rendering
+        // of object velocity.
+        ObjVelPop popcode.TwoD
+
+        // V1c has the full set of V1c complex and DoG color contrast filters.
+        V1c v1std.V1cMulti
+
+        // TrialCtr counts each object trajectory.
+        TrialCtr env.Counter `display:"inline"`
+
+        // Tick counts each step along the trajectory.
+        Tick env.Counter `display:"inline"`
+
+        // CurStates has the current rendered state tensors.
+        CurStates map[string]*tensor.Float32
+
+        // Rand is the random number generator for the env.
+        // Created in Init if not already there.
+        Rand randx.Rand `display:"-"`
+
+        // RunRandSeed is the random seed multiplier for run counter.
+        // It is set to 173 if 0 at start for consistent results by default.
+        RunRandSeed int64 `edit:"-"`
+}
+
+func (ev *Env) Label() string { <span class="cov0" title="0">return ev.Name }</span>
+
+func (ev *Env) Trial(di int) *TrialState {
+        <span class="cov0" title="0">return &amp;ev.Trials[di]
+</span>}
+
+func (ev *Env) Defaults() {
+        <span class="cov8" title="1">ev.Render.Defaults()
+</span>
+        <span class="cov8" title="1">ev.EyePop.Defaults()
+        ev.EyePop.Min.Set(-1.1, -1.1)
+        ev.EyePop.Max.Set(1.1, 1.1)
+        ev.EyePop.Sigma.Set(0.1, 0.1)
+</span>
+        <span class="cov8" title="1">ev.SacPop.Defaults()
+        ev.SacPop.Min.Set(-0.45, -0.45)
+        ev.SacPop.Max.Set(0.45, 0.45)
+</span>
+        <span class="cov8" title="1">ev.ObjVelPop.Defaults()
+        ev.ObjVelPop.Min.Set(-0.45, -0.45)
+        ev.ObjVelPop.Max.Set(0.45, 0.45)
+</span>
+        <span class="cov8" title="1">ev.V1c.Defaults()
+        ev.V1c.SplitColor = false // false &gt; true
+        ev.V1c.StdLowMed16DegNoDoG()
+</span>}
+
+// Config configures the env for given number of data parallel trials,
+// using given GPU for the V1 filtering (can be nil).
+// Opens the objects and makes the rendering scene.
+func (ev *Env) Config(ndata int, netGPU *gpu.GPU) error {
+        <span class="cov0" title="0">ev.NData = ndata
+        v1vision.ComputeGPU = netGPU
+        if ev.RunRandSeed == 0 </span>{
+                <span class="cov0" title="0">ev.RunRandSeed = 173
+</span>        }
+        <span class="cov0" title="0">if ev.Rand == nil </span>{
+                <span class="cov0" title="0">randx.InitSysRand(&amp;ev.Rand, ev.RunRandSeed)
+</span>        }
+        <span class="cov0" title="0">ev.Render.Rand = ev.Rand
+        if err := ev.Render.Config(); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">ev.Trials = slicesx.SetLength(ev.Trials, ndata)
+        for di := range ndata </span>{
+                <span class="cov0" title="0">ts := &amp;ev.Trials[di]
+                ts.Sac = ev.Render.Sac
+                ts.Sac.Table = nil // each makes its own
+                ts.Sac.Rand = ev.Rand
+                if ts.Obj.Group == nil </span>{
+                        <span class="cov0" title="0">ts.Obj.Group = xyz.NewGroup(ev.Render.Scene)
+                        ts.Obj.Group.SetName(fmt.Sprintf("obj-%d", di))
+</span>                }
+        }
+        <span class="cov0" title="0">ev.V1c.Config(ndata)
+</span>
+        <span class="cov0" title="0">ev.CurStates = make(map[string]*tensor.Float32)
+        ev.CurStates["EyePos"] = tensor.NewFloat32(ndata, 21, 21)
+        ev.CurStates["SacPlan"] = tensor.NewFloat32(ndata, 11, 11)
+        ev.CurStates["Saccade"] = tensor.NewFloat32(ndata, 11, 11)
+        ev.CurStates["ObjVel"] = tensor.NewFloat32(ndata, 11, 11)
+        return nil</span>
+}
+
+func (ev *Env) Init(run int) {
+        <span class="cov0" title="0">if ev.RunRandSeed == 0 </span>{
+                <span class="cov0" title="0">ev.RunRandSeed = 173
+</span>        }
+        <span class="cov0" title="0">ev.Rand.Seed(ev.RunRandSeed * (int64(run) + 1))
+        ev.Render.Init()
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">ev.Trials[di].Sac.Init()
+</span>        }
+        <span class="cov0" title="0">ev.TrialCtr.Init()
+        ev.TrialCtr.Cur = -ev.NData // first Step increments to 0
+        ev.Tick.Init()
+        ev.Tick.Cur = -1</span>
+}
+
+// NewObjs loads new objects for all trials, using [Obj3DSac.NextObj].
+func (ev *Env) NewObjs() error {
+        <span class="cov0" title="0">sc := ev.Render.Scene
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">ev.Trials[di].Obj.Group.DeleteChildren()
+</span>        }
+        <span class="cov0" title="0">sc.ResetMeshes()
+        sc.Textures.Reset()
+        var errs []error
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">errs = append(errs, ev.Trials[di].Obj.Open(&amp;ev.Render, ev.Render.NextObj()))
+</span>        }
+        <span class="cov0" title="0">sc.Rebuild()
+        sc.UpdateMeshBBox()
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">ev.Trials[di].Obj.UpdateSize(&amp;ev.Render)
+</span>        }
+        <span class="cov0" title="0">return errors.Join(errs...)</span>
+}
+
+// RenderTrial renders the image for the given trial, with all other
+// trials' objects hidden.
+func (ev *Env) RenderTrial(di int) error {
+        <span class="cov0" title="0">for i := range ev.NData </span>{
+                <span class="cov0" title="0">if i != di </span>{
+                        <span class="cov0" title="0">ev.Trials[i].Obj.Hide(&amp;ev.Render)
+</span>                }
+        }
+        <span class="cov0" title="0">ts := &amp;ev.Trials[di]
+        ts.Obj.Position(&amp;ev.Render, &amp;ts.Sac)
+        ev.Render.FixateSac(&amp;ts.Sac)
+        img := ev.Render.Scene.RenderGrabImage()
+        if img == nil </span>{
+                <span class="cov0" title="0">return errors.New("obj3dsac.Env: Render failed to get image")
+</span>        }
+        <span class="cov0" title="0">ts.Image = img
+        return nil</span>
+}
+
+// EncodePops encodes population codes from current saccade state.
+func (ev *Env) EncodePops(di int) {
+        <span class="cov0" title="0">sac := &amp;ev.Trials[di].Sac
+        encode := func(name string, pop *popcode.TwoD, val math32.Vector2) </span>{
+                <span class="cov0" title="0">ps := ev.CurStates[name].SubSpace(di).(*tensor.Float32)
+                pop.Encode(ps, val, popcode.Set)
+</span>        }
+        <span class="cov0" title="0">encode("EyePos", &amp;ev.EyePop, sac.EyePos)
+        encode("SacPlan", &amp;ev.SacPop, sac.SacPlan)
+        encode("Saccade", &amp;ev.SacPop, sac.Saccade)
+        encode("ObjVel", &amp;ev.ObjVelPop, sac.ObjVel)</span>
+}
+
+// CurTick returns the current tick within the trajectory.
+func (ev *Env) CurTick() int { <span class="cov0" title="0">return ev.Tick.Cur }</span>
+
+// TrialCat returns the category of the object for given data parallel index.
+func (ev *Env) TrialCat(di int) string { <span class="cov0" title="0">return ev.Trial(di).Obj.Cat }</span>
+
+func (ev *Env) String() string {
+        <span class="cov0" title="0">return ev.TrialName(0)
+</span>}
+
+// TrialName returns the string rep of the env state
+func (ev *Env) TrialName(di int) string {
+        <span class="cov0" title="0">ts := ev.Trial(di)
+        return fmt.Sprintf("%s:%s_%d", ts.Obj.Cat, ts.Obj.Obj, ev.Tick.Cur)
+</span>}
+
+func (ev *Env) Step() bool {
+        <span class="cov0" title="0">newTraj := false
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">ts := &amp;ev.Trials[di]
+                ts.Sac.Step()
+                if di == 0 </span>{
+                        <span class="cov0" title="0">newTraj = ts.Sac.NewTraj || ev.Tick.Cur &lt; 0
+</span>                }
+        }
+        <span class="cov0" title="0">ev.Tick.Set(ev.Trials[0].Sac.Tick.Cur)
+        if newTraj </span>{
+                <span class="cov0" title="0">ev.TrialCtr.Cur += ev.NData
+                errors.Log(ev.NewObjs())
+</span>        }
+        <span class="cov0" title="0">imgs := make([]image.Image, ev.NData)
+        for di := range ev.NData </span>{
+                <span class="cov0" title="0">errors.Log(ev.RenderTrial(di))
+                ev.EncodePops(di)
+                imgs[di] = ev.Trials[di].Image
+</span>        }
+        <span class="cov0" title="0">ev.V1c.RunImages(imgs...)
+        return true</span>
+}
+
+func (ev *Env) State(element string) tensor.Values {
+        <span class="cov0" title="0">switch element </span>{
+        case "V1m": // todo: L and M actually
+                <span class="cov0" title="0">return &amp;ev.V1c.V1cParams[0].Output</span>
+        case "V1h":
+                <span class="cov0" title="0">return &amp;ev.V1c.V1cParams[1].Output</span>
+        default:
+                <span class="cov0" title="0">return ev.CurStates[element]</span>
+        }
+}
+
+// Compile-time check that implements Env interface
+var _ env.Env = (*Env)(nil)
+</pre>
+		
+		<pre class="file" id="file19" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
 // Package obj3dsac generates renderings of 3D objects with saccadic eye
-// movements ([Obj3DSac]), and provides an env that presents the saved
-// renderings ([Obj3DSacEnv]).
+// movements ([Obj3DSac]), and provides an env that renders them live
+// for data-parallel trials ([Env]).
 package obj3dsac
 
 //go:generate core generate -add-types
@@ -5169,27 +5463,8 @@ type Obj3DSac struct {
         // Order to present items (permuted or sequential).
         Order []int
 
-        // CurObj is the current object to show.
-        CurObj string `edit:"-"`
-
-        // CurCat is the current category to show.
-        CurCat string `edit:"-"`
-
-        // CurXYsz is the current object XY size.
-        CurXYsz float32 `edit:"-"`
-
-        // CurZoff is the current Z offset based on XYsz and ZOff*.
-        CurZoff float32 `edit:"-"`
-
-        // InitRot is the initial euler 3D rotation, in degrees.
-        InitRot math32.Vector3 `edit:"-"`
-
-        // RotVel is the 3D rotational velocity (degrees per step)
-        // for current object.
-        RotVel math32.Vector3 `edit:"-"`
-
-        // CurRot is the current euler rotation.
-        CurRot math32.Vector3 `edit:"-"`
+        // Cur is the current object state.
+        Cur ObjState
 
         // Trial is the current trial, for saving.
         Trial env.Counter `edit:"-"`
@@ -5209,9 +5484,6 @@ type Obj3DSac struct {
 
         // Scene is the offscreen 3D scene.
         Scene *xyz.Scene `display:"-"`
-
-        // Group holds the loaded object.
-        Group *xyz.Group `display:"-"`
 
         // Table has the current trial data, for saving.
         Table *table.Table `display:"-"`
@@ -5244,7 +5516,7 @@ func (ob *Obj3DSac) Defaults() {
         ob.Train = true
         ob.FOV = 50
         ob.ImgSize = image.Point{256, 256}
-        ob.CamPos.Z = 3 // set to have object take about 1/2 of width of display overall
+        ob.CamPos.Z = 3                                // set to have object take about 1/2 of width of display overall
         ob.Background = color.RGBA{103, 176, 255, 255} // sky blue
         ob.ZOffScale = 2
         ob.ZOffXYtrg = 0.6
@@ -5283,8 +5555,8 @@ func (ob *Obj3DSac) ConfigScene() {
         sc.Camera.LookAt(math32.Vector3{}, math32.Vec3(0, 1, 0)) // defaults to looking at origin
         dir := xyz.NewDirectional(sc, "dir", 1, xyz.DirectSun)
         dir.Pos.Set(0, 1, 1) // default: 0,1,1 = above and behind us (we are at 0,0,X)
-        ob.Group = xyz.NewGroup(sc)
-        ob.Group.SetName("obj-gp")
+        ob.Cur.Group = xyz.NewGroup(sc)
+        ob.Cur.Group.SetName("obj-gp")
 </span>}
 
 // ObjList returns the object list to use (Train or Test)
@@ -5303,32 +5575,20 @@ func (ob *Obj3DSac) Init() {
         ob.Sac.Init()
 </span>}
 
-// OpenObj opens object from file path, relative to Objs.Path.
+// OpenObj opens object from file path, relative to Objs.Path,
+// replacing any existing object.
 func (ob *Obj3DSac) OpenObj(obj string) error {
-        <span class="cov0" title="0">fn := filepath.Join(ob.Objs.Path, obj)
-        sc := ob.Scene
-        ob.Group.DeleteChildren()
+        <span class="cov0" title="0">sc := ob.Scene
+        ob.Cur.Group.DeleteChildren()
         sc.ResetMeshes()
         sc.Textures.Reset()
-        fmt.Printf("Epc: %d \t Trial: %d \t Opening object: %s\n", ob.Epoch.Cur, ob.Trial.Cur, fn)
-        err := errors.Log(sc.OpenObj(fn, ob.Group))
+        fmt.Printf("Epc: %d \t Trial: %d \t Opening object: %s\n", ob.Epoch.Cur, ob.Trial.Cur, obj)
+        err := ob.Cur.Open(ob, obj)
         sc.Rebuild()
         sc.UpdateMeshBBox()
-        bb := ob.Group.MeshBBox.BBox
-        ob.CurXYsz = 0.5 * (bb.Max.X + bb.Max.Y)
-        ob.CurZoff = ob.ZOffScale * (ob.ZOffXYtrg - ob.CurXYsz)
-        ymirv, _ := ob.Objs.CatProp(ob.CurCat, "y_rot_mirror")
-        ymir := ymirv != 0
-        yflip := randx.BoolP(.5, ob.Rand)
-        if ymir &amp;&amp; yflip </span>{
-                <span class="cov0" title="0">ob.InitRot.Y = 180
-</span>        } else {
-                <span class="cov0" title="0">ob.InitRot.Y = 0
-</span>        }
-        <span class="cov0" title="0">ob.RotVel.Z = -ob.Rot3D.Z + 2*ob.Rot3D.Z*ob.Rand.Float32()
-        ob.RotVel.Y = -ob.Rot3D.Y + 2*ob.Rot3D.Y*ob.Rand.Float32()
-        return err</span>
-}
+        ob.Cur.UpdateSize(ob)
+        return err
+</span>}
 
 // Render generates image from current object, saving to Image
 func (ob *Obj3DSac) Render() error {
@@ -5340,28 +5600,30 @@ func (ob *Obj3DSac) Render() error {
         return nil</span>
 }
 
-// Position puts object into position according to saccade table
+// Position puts object into position according to saccade state.
 func (ob *Obj3DSac) Position() {
-        <span class="cov0" title="0">op := math32.Vector3{}
-        op.Z += ob.CurZoff
-        op.X += ob.Sac.ObjPos.X * ob.XYPosScale
-        op.Y += ob.Sac.ObjPos.Y * ob.XYPosScale
-        ob.Group.Pose.Pos = op
-        ob.CurRot = ob.InitRot.Add(ob.RotVel.MulScalar(float32(ob.Sac.Tick.Cur)))
-        ob.Group.Pose.SetEulerRotation(ob.CurRot.X, ob.CurRot.Y, ob.CurRot.Z)
+        <span class="cov0" title="0">ob.Cur.Position(ob, &amp;ob.Sac)
 </span>}
 
 // Fixate moves eyes to fixate on eye position
 func (ob *Obj3DSac) Fixate() {
+        <span class="cov0" title="0">ob.FixateSac(&amp;ob.Sac)
+</span>}
+
+// FixateSac moves eyes to fixate on eye position from given saccade state.
+func (ob *Obj3DSac) FixateSac(sac *saccade.Saccade) {
         <span class="cov0" title="0">trg := math32.Vector3{}
-        trg.X = ob.Sac.EyePos.X * ob.XYPosScale
-        trg.Y = ob.Sac.EyePos.Y * ob.XYPosScale
+        trg.X = sac.EyePos.X * ob.XYPosScale
+        trg.Y = sac.EyePos.Y * ob.XYPosScale
         ob.Scene.Camera.LookAt(trg, math32.Vec3(0, 1, 0))
 </span>}
 
-// SetObj sets the current obj info based on flat list of objects
-func (ob *Obj3DSac) SetObj(list []string) error {
-        <span class="cov0" title="0">if ob.ObjIndex &gt;= len(list) </span>{
+// NextObj returns the next object to show from the ObjList,
+// using ObjIndex and Order, re-permuting the order after each pass.
+func (ob *Obj3DSac) NextObj() string {
+        <span class="cov0" title="0">list := ob.ObjList()
+        ob.ObjIndex++
+        if ob.ObjIndex &gt;= len(list) </span>{
                 <span class="cov0" title="0">ob.ObjIndex = 0
                 randx.PermuteInts(ob.Order, ob.Rand)
 </span>        }
@@ -5369,17 +5631,14 @@ func (ob *Obj3DSac) SetObj(list []string) error {
         if !ob.Sequential </span>{
                 <span class="cov0" title="0">idx = ob.Order[ob.ObjIndex]
 </span>        }
-        <span class="cov0" title="0">ob.CurObj = list[idx]
-        ob.CurCat = strings.Split(ob.CurObj, "/")[0]
-        return ob.OpenObj(ob.CurObj)</span>
+        <span class="cov0" title="0">return list[idx]</span>
 }
 
 // Step iterates to next item
 func (ob *Obj3DSac) Step() {
         <span class="cov0" title="0">ob.Sac.Step()
         if ob.Sac.NewTraj || ob.ObjIndex &lt; 0 </span>{
-                <span class="cov0" title="0">ob.ObjIndex++
-                if err := ob.SetObj(ob.ObjList()); err != nil </span>{ // wraps objidx
+                <span class="cov0" title="0">if err := ob.OpenObj(ob.NextObj()); err != nil </span>{
                         <span class="cov0" title="0">ob.Stop()
                         return
 </span>                }
@@ -5482,7 +5741,7 @@ func (ob *Obj3DSac) SaveTick() {
         trl := ob.Trial.Cur
         tick := sc.Tick.Cur
 </span>
-        <span class="cov0" title="0">obj := strings.Split(ob.CurObj, "/")[1]
+        <span class="cov0" title="0">obj := strings.Split(ob.Cur.Obj, "/")[1]
 </span>
         <span class="cov0" title="0">epcdir := fmt.Sprintf("epc_%04d", epc)
         imgdir := filepath.Join(ob.CurSaveDir, epcdir)
@@ -5499,7 +5758,7 @@ func (ob *Obj3DSac) SaveTick() {
         dt.Column("Trial").SetFloatRow(float64(trl), row, 0)
         dt.Column("Tick").SetFloatRow(float64(tick), row, 0)
         dt.Column("SacTick").SetFloatRow(float64(sc.SacTick.Cur), row, 0)
-        dt.Column("Cat").SetStringRow(ob.CurCat, row, 0)
+        dt.Column("Cat").SetStringRow(ob.Cur.Cat, row, 0)
         dt.Column("Obj").SetStringRow(obj, row, 0)
         dt.Column("ImgFile").SetStringRow(ob.ImgFile, row, 0)
 </span>
@@ -5509,9 +5768,9 @@ func (ob *Obj3DSac) SaveTick() {
 </span>                }
         }
         <span class="cov0" title="0">rc := dt.Column("ObjRot")
-        rc.SetFloatRow(float64(ob.CurRot.X), row, 0)
-        rc.SetFloatRow(float64(ob.CurRot.Y), row, 1)
-        rc.SetFloatRow(float64(ob.CurRot.Z), row, 2)
+        rc.SetFloatRow(float64(ob.Cur.Rot.X), row, 0)
+        rc.SetFloatRow(float64(ob.Cur.Rot.Y), row, 1)
+        rc.SetFloatRow(float64(ob.Cur.Rot.Z), row, 2)
 </span>
         <span class="cov0" title="0">if ob.File != nil </span>{
                 <span class="cov0" title="0">if trl == 0 &amp;&amp; epc == 0 &amp;&amp; tick == 0 </span>{
@@ -5523,11 +5782,11 @@ func (ob *Obj3DSac) SaveTick() {
 
 // String returns a description of the current state.
 func (ob *Obj3DSac) String() string {
-        <span class="cov0" title="0">return ob.CurObj + " tick: " + strconv.Itoa(ob.Sac.Tick.Cur)
+        <span class="cov0" title="0">return ob.Cur.Obj + " tick: " + strconv.Itoa(ob.Sac.Tick.Cur)
 </span>}
 </pre>
 		
-		<pre class="file" id="file19" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file20" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -5683,11 +5942,110 @@ func (gu *GUI) MakeToolbar(p *tree.Plan) {
 }
 </pre>
 		
-		<pre class="file" id="file20" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file21" style="display: none">// Copyright (c) 2025, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
 package obj3dsac
+
+import (
+        "path/filepath"
+        "strings"
+
+        "cogentcore.org/core/base/errors"
+        "cogentcore.org/core/math32"
+        "cogentcore.org/core/xyz"
+        "cogentcore.org/lab/base/randx"
+        "github.com/emer/envs/v2/saccade"
+)
+
+// ObjState is the state for one object being rendered.
+type ObjState struct {
+
+        // Obj is the object file, as cat/file.obj.
+        Obj string `edit:"-"`
+
+        // Cat is the object category.
+        Cat string `edit:"-"`
+
+        // XYsz is the object XY size.
+        XYsz float32 `edit:"-"`
+
+        // Zoff is the Z offset based on XYsz and ZOff* params.
+        Zoff float32 `edit:"-"`
+
+        // InitRot is the initial euler 3D rotation, in degrees.
+        InitRot math32.Vector3 `edit:"-"`
+
+        // RotVel is the 3D rotational velocity (degrees per step).
+        RotVel math32.Vector3 `edit:"-"`
+
+        // Rot is the current euler rotation.
+        Rot math32.Vector3 `edit:"-"`
+
+        // Group holds the loaded object.
+        Group *xyz.Group `display:"-"`
+}
+
+// Open loads the given object (cat/file.obj, relative to ob.Objs.Path)
+// into Group, and initializes the rotation parameters for it.
+// Any existing children of Group should already have been deleted.
+// After all objects are loaded, the caller must call Scene.Rebuild
+// and then [ObjState.UpdateSize].
+func (os *ObjState) Open(ob *Obj3DSac, obj string) error {
+        <span class="cov0" title="0">os.Obj = obj
+        os.Cat = strings.Split(obj, "/")[0]
+        sc := ob.Scene
+        err := errors.Log(sc.OpenObj(filepath.Join(ob.Objs.Path, obj), os.Group))
+        ymirv, _ := ob.Objs.CatProp(os.Cat, "y_rot_mirror")
+        ymir := ymirv != 0
+        yflip := randx.BoolP(.5, ob.Rand)
+        if ymir &amp;&amp; yflip </span>{
+                <span class="cov0" title="0">os.InitRot.Y = 180
+</span>        } else {
+                <span class="cov0" title="0">os.InitRot.Y = 0
+</span>        }
+        <span class="cov0" title="0">os.RotVel.Z = -ob.Rot3D.Z + 2*ob.Rot3D.Z*ob.Rand.Float32()
+        os.RotVel.Y = -ob.Rot3D.Y + 2*ob.Rot3D.Y*ob.Rand.Float32()
+        return err</span>
+}
+
+// UpdateSize computes the object size and resulting Z offset,
+// which requires that Scene.Rebuild and UpdateMeshBBox have been called.
+func (os *ObjState) UpdateSize(ob *Obj3DSac) {
+        <span class="cov0" title="0">bb := os.Group.MeshBBox.BBox
+        os.XYsz = 0.5 * (bb.Max.X + bb.Max.Y)
+        os.Zoff = ob.ZOffScale * (ob.ZOffXYtrg - os.XYsz)
+</span>}
+
+// Position puts the object into position according to the saccade state.
+func (os *ObjState) Position(ob *Obj3DSac, sac *saccade.Saccade) {
+        <span class="cov0" title="0">op := math32.Vector3{}
+        op.Z += os.Zoff
+        op.X += sac.ObjPos.X * ob.XYPosScale
+        op.Y += sac.ObjPos.Y * ob.XYPosScale
+        os.Group.Pose.Pos = op
+        os.Rot = os.InitRot.Add(os.RotVel.MulScalar(float32(sac.Tick.Cur)))
+        os.Group.Pose.SetEulerRotation(os.Rot.X, os.Rot.Y, os.Rot.Z)
+</span>}
+
+// Hide moves the object out of view, behind the camera.
+// (xyz renders all solids regardless of visibility.)
+func (os *ObjState) Hide(ob *Obj3DSac) {
+        <span class="cov0" title="0">os.Group.Pose.Pos.Set(0, 0, ob.CamPos.Z+1000)
+</span>}
+</pre>
+		
+		<pre class="file" id="file22" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+// Package obj3dsac_cached provides an env that presents the saved
+// renderings of the obj3dsac generator (images plus data.tsv), as used
+// in the axon deepvision sim.
+package obj3dsac_cached
+
+//go:generate core generate -add-types
 
 import (
         "fmt"
@@ -5900,6 +6258,12 @@ func (ev *Obj3DSacEnv) SetCtrs(st *TrialState, di int) int {
         return row</span>
 }
 
+// CurTick returns the current tick within the trajectory.
+func (ev *Obj3DSacEnv) CurTick() int { <span class="cov0" title="0">return ev.Tick.Cur }</span>
+
+// TrialCat returns the category of the object for given data parallel index.
+func (ev *Obj3DSacEnv) TrialCat(di int) string { <span class="cov0" title="0">return ev.Trial(di).Cat }</span>
+
 func (ev *Obj3DSacEnv) String() string {
         <span class="cov0" title="0">return ev.TrialName(0)
 </span>}
@@ -5948,7 +6312,1832 @@ func (ev *Obj3DSacEnv) Action(element string, input tensor.Values) {<span class=
 var _ env.Env = (*Obj3DSacEnv)(nil)
 </pre>
 		
-		<pre class="file" id="file21" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file23" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package objmorph
+
+import (
+        "math"
+        "slices"
+
+        "cogentcore.org/core/math32"
+)
+
+// GridParams are the parameters for computing a [Grid].
+type GridParams struct {
+
+        // Res is the number of grid points along each axis.
+        Res int `default:"96" min:"16"`
+
+        // Margin is the number of grid points outside of the unit cube
+        // that holds the normalized object, on each side.
+        Margin int `default:"3" min:"2"`
+
+        // GapClose is the distance from the surface, in grid units,
+        // within which grid points block the flood fill that determines
+        // the outside. Larger values close bigger holes in the meshes,
+        // at the cost of filling in concavities.
+        GapClose float32 `default:"0.75"`
+
+        // Votes is the number of the 6 axis-aligned rays from a point
+        // (in the + and - directions along each axis) that must cross the
+        // surface an odd number of times for a point that is reachable
+        // from the outside by the flood fill to count as inside. This
+        // handles meshes with holes, which the flood fill leaks through.
+        Votes int `default:"4" min:"1" max:"7"`
+
+        // Thick is the iso-surface level, in grid units, at which the
+        // surface is extracted: open surfaces (e.g., sails) become
+        // slabs 2*Thick thick, and solids grow by Thick.
+        Thick float32 `default:"0.75"`
+}
+
+func (gp *GridParams) Defaults() {
+        <span class="cov8" title="1">gp.Res = 96
+        gp.Margin = 3
+        gp.GapClose = 0.75
+        gp.Votes = 4
+        gp.Thick = 0.75
+</span>}
+
+// Grid is a signed distance field (negative inside) with surface
+// colors, on a regular cubic grid of points centered on the origin,
+// in the normalized object frame where the object fits in the unit
+// cube centered on the origin.
+type Grid struct {
+
+        // N is the number of points along each axis.
+        N int
+
+        // H is the grid spacing.
+        H float32
+
+        // Min is the coordinate of the first point on each axis
+        // (the grid is symmetric: Min = -(N-1)*H/2).
+        Min float32
+
+        // Iso is the iso-surface level, = Thick * H.
+        Iso float32
+
+        // Dist is the signed distance to the surface at each point,
+        // indexed by [Grid.Index].
+        Dist []float32
+
+        // Colors is the color of the nearest surface point.
+        Colors []math32.Vector3
+}
+
+// Index returns the index of point i,j,k (x,y,z).
+func (g *Grid) Index(i, j, k int) int {
+        <span class="cov8" title="1">return (k*g.N+j)*g.N + i
+</span>}
+
+// Pos returns the position of point i,j,k.
+func (g *Grid) Pos(i, j, k int) math32.Vector3 {
+        <span class="cov8" title="1">return math32.Vec3(g.Min+float32(i)*g.H, g.Min+float32(j)*g.H, g.Min+float32(k)*g.H)
+</span>}
+
+// Inside returns whether the point at index is inside the surface.
+func (g *Grid) Inside(idx int) bool {
+        <span class="cov8" title="1">return g.Dist[idx] &lt; g.Iso
+</span>}
+
+// Normalize returns the center and scale that map the mesh into the
+// unit cube centered on the origin: p' = (p - center) * scale.
+// If aniso, each axis is scaled separately to fill the cube,
+// except that axes with less than minExtent of the largest extent
+// are scaled to minExtent; otherwise the scale is uniform.
+func Normalize(m *Mesh, aniso bool, minExtent float32) (center, scale math32.Vector3) {
+        <span class="cov0" title="0">bb := m.BBox()
+        center = bb.Min.Add(bb.Max).MulScalar(0.5)
+        sz := bb.Max.Sub(bb.Min)
+        mx := max(sz.X, sz.Y, sz.Z)
+        if mx &lt;= 0 </span>{
+                <span class="cov0" title="0">return center, math32.Vec3(1, 1, 1)
+</span>        }
+        <span class="cov0" title="0">if !aniso </span>{
+                <span class="cov0" title="0">return center, math32.Vec3(1, 1, 1).DivScalar(mx)
+</span>        }
+        <span class="cov0" title="0">ax := func(x float32) float32 </span>{
+                <span class="cov0" title="0">return 1 / max(x, minExtent*mx)
+</span>        }
+        <span class="cov0" title="0">return center, math32.Vec3(ax(sz.X), ax(sz.Y), ax(sz.Z))</span>
+}
+
+// NewGrid computes the signed distance [Grid] for the given mesh,
+// which must already be in the normalized frame (see [Normalize]).
+func NewGrid(m *Mesh, gp *GridParams) *Grid {
+        <span class="cov8" title="1">n := gp.Res
+        g := &amp;Grid{N: n}
+        g.H = 1 / float32(n-1-2*gp.Margin)
+        g.Min = -0.5 * float32(n-1) * g.H
+        g.Iso = gp.Thick * g.H
+        nt := n * n * n
+        inf := float32(math.MaxFloat32)
+</span>
+        // exact distances in a band around each triangle
+        <span class="cov8" title="1">const band = 2
+        bandD := float32(band) * g.H
+        best := make([]float32, nt) // squared distance
+        for i := range best </span>{
+                <span class="cov8" title="1">best[i] = inf
+</span>        }
+        <span class="cov8" title="1">near := make([]math32.Vector3, nt)
+        nearTri := make([]int32, nt)
+        nearBary := make([]math32.Vector2, nt)
+        toIdx := func(x float32) int </span>{
+                <span class="cov8" title="1">return int(math.Floor(float64((x - g.Min) / g.H)))
+</span>        }
+        <span class="cov8" title="1">for ti, t := range m.Tris </span>{
+                <span class="cov8" title="1">a, b, c := m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]
+                if b.Sub(a).Cross(c.Sub(a)).Length() &lt; 1e-12 </span>{
+                        <span class="cov0" title="0">continue</span> // degenerate
+                }
+                <span class="cov8" title="1">mn := a.Min(b).Min(c).SubScalar(bandD)
+                mx := a.Max(b).Max(c).AddScalar(bandD)
+                i0, j0, k0 := max(toIdx(mn.X), 0), max(toIdx(mn.Y), 0), max(toIdx(mn.Z), 0)
+                i1, j1, k1 := min(toIdx(mx.X)+1, n-1), min(toIdx(mx.Y)+1, n-1), min(toIdx(mx.Z)+1, n-1)
+                for k := k0; k &lt;= k1; k++ </span>{
+                        <span class="cov8" title="1">for j := j0; j &lt;= j1; j++ </span>{
+                                <span class="cov8" title="1">for i := i0; i &lt;= i1; i++ </span>{
+                                        <span class="cov8" title="1">p := g.Pos(i, j, k)
+                                        cp, v, w := closestPtTri(p, a, b, c)
+                                        d2 := p.Sub(cp).LengthSquared()
+                                        idx := g.Index(i, j, k)
+                                        if d2 &lt; best[idx] </span>{
+                                                <span class="cov8" title="1">best[idx] = d2
+                                                near[idx] = cp
+                                                nearTri[idx] = int32(ti)
+                                                nearBary[idx] = math32.Vec2(v, w)
+</span>                                        }
+                                }
+                        }
+                }
+        }
+
+        // feature transform from the band points, which are exact
+        <span class="cov8" title="1">f := make([]float32, nt)
+        feat := make([]int32, nt)
+        for i := range f </span>{
+                <span class="cov8" title="1">if best[i] &lt;= bandD*bandD </span>{
+                        <span class="cov8" title="1">f[i] = 0
+                        feat[i] = int32(i)
+</span>                } else {
+                        <span class="cov8" title="1">f[i] = inf
+                        feat[i] = -1
+</span>                }
+        }
+        <span class="cov8" title="1">featureTransform(n, f, feat)
+</span>
+        <span class="cov8" title="1">g.Dist = make([]float32, nt)
+        g.Colors = make([]math32.Vector3, nt)
+        for k := range n </span>{
+                <span class="cov8" title="1">for j := range n </span>{
+                        <span class="cov8" title="1">for i := range n </span>{
+                                <span class="cov8" title="1">idx := g.Index(i, j, k)
+                                s := feat[idx]
+                                if s &lt; 0 </span>{ // no surface at all
+                                        <span class="cov0" title="0">g.Dist[idx] = inf
+                                        continue</span>
+                                }
+                                <span class="cov8" title="1">g.Dist[idx] = g.Pos(i, j, k).Sub(near[s]).Length()
+                                bc := nearBary[s]
+                                g.Colors[idx] = m.TriColor(int(nearTri[s]), bc.X, bc.Y)</span>
+                        }
+                }
+        }
+
+        // sign: flood fill the outside from the boundary
+        <span class="cov8" title="1">block := gp.GapClose * g.H
+        outside := make([]bool, nt)
+        queue := make([]int32, 0, nt/4)
+        push := func(i, j, k int) </span>{
+                <span class="cov8" title="1">idx := g.Index(i, j, k)
+                if outside[idx] || g.Dist[idx] &lt;= block </span>{
+                        <span class="cov8" title="1">return
+</span>                }
+                <span class="cov8" title="1">outside[idx] = true
+                queue = append(queue, int32(idx))</span>
+        }
+        <span class="cov8" title="1">for a := range n </span>{
+                <span class="cov8" title="1">for b := range n </span>{
+                        <span class="cov8" title="1">push(0, a, b)
+                        push(n-1, a, b)
+                        push(a, 0, b)
+                        push(a, n-1, b)
+                        push(a, b, 0)
+                        push(a, b, n-1)
+</span>                }
+        }
+        <span class="cov8" title="1">for len(queue) &gt; 0 </span>{
+                <span class="cov8" title="1">idx := int(queue[len(queue)-1])
+                queue = queue[:len(queue)-1]
+                i := idx % n
+                j := (idx / n) % n
+                k := idx / (n * n)
+                if i &gt; 0 </span>{
+                        <span class="cov8" title="1">push(i-1, j, k)
+</span>                }
+                <span class="cov8" title="1">if i &lt; n-1 </span>{
+                        <span class="cov8" title="1">push(i+1, j, k)
+</span>                }
+                <span class="cov8" title="1">if j &gt; 0 </span>{
+                        <span class="cov8" title="1">push(i, j-1, k)
+</span>                }
+                <span class="cov8" title="1">if j &lt; n-1 </span>{
+                        <span class="cov8" title="1">push(i, j+1, k)
+</span>                }
+                <span class="cov8" title="1">if k &gt; 0 </span>{
+                        <span class="cov8" title="1">push(i, j, k-1)
+</span>                }
+                <span class="cov8" title="1">if k &lt; n-1 </span>{
+                        <span class="cov8" title="1">push(i, j, k+1)
+</span>                }
+        }
+        <span class="cov8" title="1">votes := rayVotes(m, g)
+        for idx := range nt </span>{
+                <span class="cov8" title="1">if g.Dist[idx] &lt;= block </span>{
+                        <span class="cov8" title="1">continue</span>
+                }
+                <span class="cov8" title="1">if !outside[idx] || int(votes[idx]) &gt;= gp.Votes </span>{
+                        <span class="cov8" title="1">g.Dist[idx] = -g.Dist[idx]
+</span>                }
+        }
+        <span class="cov8" title="1">return g</span>
+}
+
+// rayVotes returns, for each grid point, the number of the 6 rays
+// along the + and - directions of each axis that cross the surface
+// an odd number of times. Crossings at nearly the same position are
+// counted once, so duplicated (e.g., two-sided) faces count once.
+func rayVotes(m *Mesh, g *Grid) []uint8 {
+        <span class="cov8" title="1">n := g.N
+        votes := make([]uint8, n*n*n)
+        hits := make([][]float32, n*n)
+        const jitter = 1.0e-3 // avoid lines through vertices and edges
+        coord := func(i int) float32 </span>{ <span class="cov8" title="1">return g.Min + float32(i)*g.H }</span>
+        <span class="cov8" title="1">toIdx := func(x float32) int </span>{
+                <span class="cov8" title="1">return int(math.Floor(float64((x - g.Min) / g.H)))
+</span>        }
+        <span class="cov8" title="1">for a := range 3 </span>{
+                <span class="cov8" title="1">u, v := (a+1)%3, (a+2)%3
+                for i := range hits </span>{
+                        <span class="cov8" title="1">hits[i] = hits[i][:0]
+</span>                }
+                <span class="cov8" title="1">for _, t := range m.Tris </span>{
+                        <span class="cov8" title="1">ps := [3]math32.Vector3{m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]}
+                        u0, v0 := ps[0].Dim(math32.Dims(u)), ps[0].Dim(math32.Dims(v))
+                        u1, v1 := ps[1].Dim(math32.Dims(u)), ps[1].Dim(math32.Dims(v))
+                        u2, v2 := ps[2].Dim(math32.Dims(u)), ps[2].Dim(math32.Dims(v))
+                        den := (v1-v2)*(u0-u2) + (u2-u1)*(v0-v2)
+                        if math32.Abs(den) &lt; 1e-12 </span>{
+                                <span class="cov8" title="1">continue</span> // edge-on
+                        }
+                        <span class="cov8" title="1">iu0, iu1 := max(toIdx(min(u0, u1, u2))-1, 0), min(toIdx(max(u0, u1, u2))+1, n-1)
+                        iv0, iv1 := max(toIdx(min(v0, v1, v2))-1, 0), min(toIdx(max(v0, v1, v2))+1, n-1)
+                        for iv := iv0; iv &lt;= iv1; iv++ </span>{
+                                <span class="cov8" title="1">pv := coord(iv) + jitter*g.H
+                                for iu := iu0; iu &lt;= iu1; iu++ </span>{
+                                        <span class="cov8" title="1">pu := coord(iu) + 0.7*jitter*g.H
+                                        b0 := ((v1-v2)*(pu-u2) + (u2-u1)*(pv-v2)) / den
+                                        b1 := ((v2-v0)*(pu-u2) + (u0-u2)*(pv-v2)) / den
+                                        b2 := 1 - b0 - b1
+                                        if b0 &lt; 0 || b1 &lt; 0 || b2 &lt; 0 </span>{
+                                                <span class="cov8" title="1">continue</span>
+                                        }
+                                        <span class="cov8" title="1">x := b0*ps[0].Dim(math32.Dims(a)) + b1*ps[1].Dim(math32.Dims(a)) + b2*ps[2].Dim(math32.Dims(a))
+                                        li := iv*n + iu
+                                        hits[li] = append(hits[li], x)</span>
+                                }
+                        }
+                }
+                <span class="cov8" title="1">var pt [3]int
+                for iv := range n </span>{
+                        <span class="cov8" title="1">for iu := range n </span>{
+                                <span class="cov8" title="1">hs := hits[iv*n+iu]
+                                if len(hs) == 0 </span>{
+                                        <span class="cov8" title="1">continue</span>
+                                }
+                                <span class="cov8" title="1">slices.Sort(hs)
+                                dd := hs[:1]
+                                for _, h := range hs[1:] </span>{
+                                        <span class="cov8" title="1">if h-dd[len(dd)-1] &gt; 1.0e-4*g.H </span>{
+                                                <span class="cov8" title="1">dd = append(dd, h)
+</span>                                        }
+                                }
+                                <span class="cov8" title="1">nh := len(dd)
+                                below := 0
+                                pt[u], pt[v] = iu, iv
+                                for ia := range n </span>{
+                                        <span class="cov8" title="1">x := coord(ia)
+                                        for below &lt; nh &amp;&amp; dd[below] &lt; x </span>{
+                                                <span class="cov8" title="1">below++
+</span>                                        }
+                                        <span class="cov8" title="1">pt[a] = ia
+                                        idx := g.Index(pt[0], pt[1], pt[2])
+                                        votes[idx] += uint8(below%2 + (nh-below)%2)</span>
+                                }
+                        }
+                }
+        }
+        <span class="cov8" title="1">return votes</span>
+}
+
+// Blend returns the grid (1-t)*g + t*o, for both distance and color.
+// The grids must have the same geometry.
+func (g *Grid) Blend(o *Grid, t float32) *Grid {
+        <span class="cov0" title="0">bg := &amp;Grid{N: g.N, H: g.H, Min: g.Min, Iso: (1-t)*g.Iso + t*o.Iso}
+        nt := len(g.Dist)
+        bg.Dist = make([]float32, nt)
+        bg.Colors = make([]math32.Vector3, nt)
+        for i := range nt </span>{
+                <span class="cov0" title="0">bg.Dist[i] = (1-t)*g.Dist[i] + t*o.Dist[i]
+                bg.Colors[i] = g.Colors[i].MulScalar(1 - t).Add(o.Colors[i].MulScalar(t))
+</span>        }
+        <span class="cov0" title="0">return bg</span>
+}
+
+// Overlap returns the intersection over union of the insides of
+// the two grids (which must have the same geometry).
+func Overlap(a, b *Grid) float32 {
+        <span class="cov0" title="0">in, un := 0, 0
+        for i := range a.Dist </span>{
+                <span class="cov0" title="0">ai, bi := a.Inside(i), b.Inside(i)
+                if ai &amp;&amp; bi </span>{
+                        <span class="cov0" title="0">in++
+</span>                }
+                <span class="cov0" title="0">if ai || bi </span>{
+                        <span class="cov0" title="0">un++
+</span>                }
+        }
+        <span class="cov0" title="0">if un == 0 </span>{
+                <span class="cov0" title="0">return 0
+</span>        }
+        <span class="cov0" title="0">return float32(in) / float32(un)</span>
+}
+
+// closestPtTri returns the closest point on triangle abc to p,
+// and its barycentric weights for b and c (Ericson, Real-Time
+// Collision Detection, 5.1.5).
+func closestPtTri(p, a, b, c math32.Vector3) (math32.Vector3, float32, float32) {
+        <span class="cov8" title="1">ab := b.Sub(a)
+        ac := c.Sub(a)
+        ap := p.Sub(a)
+        d1 := ab.Dot(ap)
+        d2 := ac.Dot(ap)
+        if d1 &lt;= 0 &amp;&amp; d2 &lt;= 0 </span>{
+                <span class="cov8" title="1">return a, 0, 0
+</span>        }
+        <span class="cov8" title="1">bp := p.Sub(b)
+        d3 := ab.Dot(bp)
+        d4 := ac.Dot(bp)
+        if d3 &gt;= 0 &amp;&amp; d4 &lt;= d3 </span>{
+                <span class="cov8" title="1">return b, 1, 0
+</span>        }
+        <span class="cov8" title="1">vc := d1*d4 - d3*d2
+        if vc &lt;= 0 &amp;&amp; d1 &gt;= 0 &amp;&amp; d3 &lt;= 0 </span>{
+                <span class="cov8" title="1">v := d1 / (d1 - d3)
+                return a.Add(ab.MulScalar(v)), v, 0
+</span>        }
+        <span class="cov8" title="1">cp := p.Sub(c)
+        d5 := ab.Dot(cp)
+        d6 := ac.Dot(cp)
+        if d6 &gt;= 0 &amp;&amp; d5 &lt;= d6 </span>{
+                <span class="cov8" title="1">return c, 0, 1
+</span>        }
+        <span class="cov8" title="1">vb := d5*d2 - d1*d6
+        if vb &lt;= 0 &amp;&amp; d2 &gt;= 0 &amp;&amp; d6 &lt;= 0 </span>{
+                <span class="cov8" title="1">w := d2 / (d2 - d6)
+                return a.Add(ac.MulScalar(w)), 0, w
+</span>        }
+        <span class="cov8" title="1">va := d3*d6 - d5*d4
+        if va &lt;= 0 &amp;&amp; (d4-d3) &gt;= 0 &amp;&amp; (d5-d6) &gt;= 0 </span>{
+                <span class="cov8" title="1">w := (d4 - d3) / ((d4 - d3) + (d5 - d6))
+                return b.Add(c.Sub(b).MulScalar(w)), 1 - w, w
+</span>        }
+        <span class="cov8" title="1">denom := 1 / (va + vb + vc)
+        v := vb * denom
+        w := vc * denom
+        return a.Add(ab.MulScalar(v)).Add(ac.MulScalar(w)), v, w</span>
+}
+
+// featureTransform computes, for each point of the n^3 grid, the
+// nearest seed point (f == 0; others are +Inf), in grid units,
+// using the separable exact Euclidean distance transform of
+// Felzenszwalb &amp; Huttenlocher (2012), tracking the source index.
+// On return, feat has the index of the nearest seed (-1 if none),
+// and f the squared distance to it.
+func featureTransform(n int, f []float32, feat []int32) {
+        <span class="cov8" title="1">lf := make([]float64, n)
+        lfeat := make([]int32, n)
+        od := make([]float64, n)
+        ofeat := make([]int32, n)
+        v := make([]int, n)
+        z := make([]float64, n+1)
+        strides := []int{1, n, n * n}
+        for _, st := range strides </span>{
+                // iterate over all lines along this axis
+                <span class="cov8" title="1">for a := range n </span>{
+                        <span class="cov8" title="1">for b := range n </span>{
+                                <span class="cov8" title="1">var base int
+                                switch st </span>{
+                                case 1:
+                                        <span class="cov8" title="1">base = (b*n + a) * n</span>
+                                case n:
+                                        <span class="cov8" title="1">base = b*n*n + a</span>
+                                default:
+                                        <span class="cov8" title="1">base = b*n + a</span>
+                                }
+                                <span class="cov8" title="1">for q := range n </span>{
+                                        <span class="cov8" title="1">lf[q] = float64(f[base+q*st])
+                                        lfeat[q] = feat[base+q*st]
+</span>                                }
+                                <span class="cov8" title="1">dt1d(n, lf, lfeat, od, ofeat, v, z)
+                                for q := range n </span>{
+                                        <span class="cov8" title="1">f[base+q*st] = float32(od[q])
+                                        feat[base+q*st] = ofeat[q]
+</span>                                }
+                        }
+                }
+        }
+}
+
+// dt1d is the 1D squared distance transform with source tracking.
+func dt1d(n int, f []float64, feat []int32, d []float64, ofeat []int32, v []int, z []float64) {
+        <span class="cov8" title="1">const inf = math.MaxFloat32
+        k := -1
+        for q := range n </span>{
+                <span class="cov8" title="1">if f[q] &gt;= inf </span>{
+                        <span class="cov8" title="1">continue</span>
+                }
+                <span class="cov8" title="1">fq := f[q] + float64(q*q)
+                var s float64
+                for k &gt;= 0 </span>{
+                        <span class="cov8" title="1">vk := v[k]
+                        s = (fq - (f[vk] + float64(vk*vk))) / float64(2*q-2*vk)
+                        if s &lt;= z[k] </span>{
+                                <span class="cov8" title="1">k--
+                                continue</span>
+                        }
+                        <span class="cov8" title="1">break</span>
+                }
+                <span class="cov8" title="1">k++
+                v[k] = q
+                if k == 0 </span>{
+                        <span class="cov8" title="1">z[k] = math.Inf(-1)
+</span>                } else {
+                        <span class="cov8" title="1">z[k] = s
+</span>                }
+                <span class="cov8" title="1">z[k+1] = math.Inf(1)</span>
+        }
+        <span class="cov8" title="1">if k &lt; 0 </span>{
+                <span class="cov8" title="1">for q := range n </span>{
+                        <span class="cov8" title="1">d[q] = inf
+                        ofeat[q] = -1
+</span>                }
+                <span class="cov8" title="1">return</span>
+        }
+        <span class="cov8" title="1">k = 0
+        for q := range n </span>{
+                <span class="cov8" title="1">for z[k+1] &lt; float64(q) </span>{
+                        <span class="cov8" title="1">k++
+</span>                }
+                <span class="cov8" title="1">vk := v[k]
+                dq := float64(q - vk)
+                d[q] = dq*dq + f[vk]
+                ofeat[q] = feat[vk]</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file24" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package objmorph
+
+import (
+        "fmt"
+        "image"
+        "math"
+
+        _ "image/gif"
+        _ "image/jpeg"
+        _ "image/png"
+
+        _ "golang.org/x/image/bmp"
+        _ "golang.org/x/image/tiff"
+
+        "cogentcore.org/core/base/fsx"
+        "cogentcore.org/core/base/imagex"
+        "cogentcore.org/core/math32"
+        "cogentcore.org/core/xyz"
+        "cogentcore.org/core/xyz/io/obj"
+)
+
+// Mesh is a triangle mesh with surface colors.
+// Meshes loaded from .obj files have per-triangle color samplers
+// (material color or texture), while meshes produced by
+// [Grid.SurfaceNet] have per-vertex colors and normals.
+type Mesh struct {
+
+        // Verts are the vertex positions.
+        Verts []math32.Vector3
+
+        // Tris are the triangles, as indexes into Verts.
+        Tris [][3]int32
+
+        // Normals are per-vertex normals (output meshes only).
+        Normals []math32.Vector3
+
+        // Colors are per-vertex colors in 0-1 RGB (output meshes only).
+        Colors []math32.Vector3
+
+        // triTex has the color source for each triangle (loaded meshes only).
+        triTex []triTex
+
+        // mats are the materials (loaded meshes only).
+        mats []*material
+}
+
+// material is the color source for loaded triangles.
+type material struct {
+        color  math32.Vector3
+        img    image.Image
+        repeat math32.Vector2
+        offset math32.Vector2
+}
+
+// triTex is the color source for one loaded triangle.
+type triTex struct {
+        mat   int32
+        hasUV bool
+        uv    [3]math32.Vector2
+}
+
+// LoadObj loads a Wavefront .obj file (with its .mtl materials and
+// texture images) as a [Mesh], using the xyz obj decoder.
+// Polygons are triangulated as fans, as the xyz renderer does.
+func LoadObj(fname string) (*Mesh, error) {
+        <span class="cov0" title="0">fsys, fnm, err := fsx.DirFS(fname)
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">d, err := xyz.DecodeFileFS(fsys, fnm)
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">dec, ok := d.(*obj.Decoder)
+        if !ok </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("objmorph.LoadObj: not an .obj file: %s", fname)
+</span>        }
+        <span class="cov0" title="0">m := &amp;Mesh{}
+        nv := len(dec.Vertices) / 3
+        m.Verts = make([]math32.Vector3, nv)
+        for i := range nv </span>{
+                <span class="cov0" title="0">m.Verts[i] = math32.Vec3(dec.Vertices[3*i], dec.Vertices[3*i+1], dec.Vertices[3*i+2])
+</span>        }
+        <span class="cov0" title="0">nuv := len(dec.Uvs) / 2
+        matIndex := map[string]int32{}
+        images := map[string]image.Image{}
+        getMat := func(name string) int32 </span>{
+                <span class="cov0" title="0">if mi, ok := matIndex[name]; ok </span>{
+                        <span class="cov0" title="0">return mi
+</span>                }
+                <span class="cov0" title="0">mt := &amp;material{repeat: math32.Vec2(1, 1)}
+                mt.color = math32.Vec3(0.627, 0.627, 0.627) // decoder default
+                if dm := dec.Materials[name]; dm != nil </span>{
+                        <span class="cov0" title="0">c := dm.Diffuse
+                        mt.color = math32.Vec3(float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
+                        if dm.MapKd != "" </span>{
+                                <span class="cov0" title="0">img, ok := images[dm.MapKd]
+                                if !ok </span>{
+                                        <span class="cov0" title="0">img, _, err = imagex.OpenFS(dec.FS, dm.MapKd)
+                                        if err != nil </span>{
+                                                <span class="cov0" title="0">img = nil // fall back on the material color
+</span>                                        }
+                                        <span class="cov0" title="0">images[dm.MapKd] = img</span>
+                                }
+                                <span class="cov0" title="0">mt.img = img
+                                if dm.Tiling.Repeat.X &gt; 0 </span>{
+                                        <span class="cov0" title="0">mt.repeat = dm.Tiling.Repeat
+</span>                                }
+                                <span class="cov0" title="0">mt.offset = dm.Tiling.Offset</span>
+                        }
+                }
+                <span class="cov0" title="0">mi := int32(len(m.mats))
+                m.mats = append(m.mats, mt)
+                matIndex[name] = mi
+                return mi</span>
+        }
+        <span class="cov0" title="0">for oi := range dec.Objects </span>{
+                <span class="cov0" title="0">ob := &amp;dec.Objects[oi]
+                for fi := range ob.Faces </span>{
+                        <span class="cov0" title="0">fc := &amp;ob.Faces[fi]
+                        mi := getMat(fc.Material)
+                        for k := 2; k &lt; len(fc.Vertices); k++ </span>{
+                                <span class="cov0" title="0">cs := [3]int{0, k - 1, k}
+                                var tri [3]int32
+                                tt := triTex{mat: mi, hasUV: true}
+                                for c, ci := range cs </span>{
+                                        <span class="cov0" title="0">tri[c] = int32(fc.Vertices[ci])
+                                        ui := fc.Uvs[ci]
+                                        if ui &lt; 0 || ui &gt;= nuv </span>{
+                                                <span class="cov0" title="0">tt.hasUV = false
+</span>                                        } else {
+                                                <span class="cov0" title="0">tt.uv[c] = math32.Vec2(dec.Uvs[2*ui], dec.Uvs[2*ui+1])
+</span>                                        }
+                                }
+                                <span class="cov0" title="0">m.Tris = append(m.Tris, tri)
+                                m.triTex = append(m.triTex, tt)</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">if len(m.Tris) == 0 </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("objmorph.LoadObj: no faces in %s", fname)
+</span>        }
+        <span class="cov0" title="0">return m, nil</span>
+}
+
+// BBox returns the bounding box of the vertices used by triangles.
+func (m *Mesh) BBox() math32.Box3 {
+        <span class="cov8" title="1">var bb math32.Box3
+        bb.SetEmpty()
+        for _, t := range m.Tris </span>{
+                <span class="cov8" title="1">for _, vi := range t </span>{
+                        <span class="cov8" title="1">bb.ExpandByPoint(m.Verts[vi])
+</span>                }
+        }
+        <span class="cov8" title="1">return bb</span>
+}
+
+// TriColor returns the surface color of loaded triangle ti at the
+// given barycentric coordinates (weights of vertices 1 and 2),
+// using the texture if present, as the xyz texture shader does.
+func (m *Mesh) TriColor(ti int, v, w float32) math32.Vector3 {
+        <span class="cov8" title="1">if ti &gt;= len(m.triTex) </span>{
+                <span class="cov0" title="0">return math32.Vec3(0.627, 0.627, 0.627)
+</span>        }
+        <span class="cov8" title="1">tt := &amp;m.triTex[ti]
+        mt := m.mats[tt.mat]
+        if mt.img == nil || !tt.hasUV </span>{
+                <span class="cov8" title="1">return mt.color
+</span>        }
+        <span class="cov0" title="0">u := 1 - v - w
+        uv := tt.uv[0].MulScalar(u).Add(tt.uv[1].MulScalar(v)).Add(tt.uv[2].MulScalar(w))
+</span>        // same as texture.wgsl: flip y, then tiling, then wrap
+        <span class="cov0" title="0">tx := uv.X*mt.repeat.X + mt.offset.X
+        ty := (1-uv.Y)*mt.repeat.Y + mt.offset.Y
+        tx -= float32(math.Floor(float64(tx)))
+        ty -= float32(math.Floor(float64(ty)))
+        bd := mt.img.Bounds()
+        px := bd.Min.X + min(int(tx*float32(bd.Dx())), bd.Dx()-1)
+        py := bd.Min.Y + min(int(ty*float32(bd.Dy())), bd.Dy()-1)
+        r, g, b, _ := mt.img.At(px, py).RGBA()
+        return math32.Vec3(float32(r)/0xffff, float32(g)/0xffff, float32(b)/0xffff)</span>
+}
+
+// Transform applies p' = s * (p - c) + o to all vertices, in place,
+// with per-axis scaling s, and recomputes Normals if present.
+func (m *Mesh) Transform(c, s, o math32.Vector3) {
+        <span class="cov0" title="0">for i, p := range m.Verts </span>{
+                <span class="cov0" title="0">m.Verts[i] = p.Sub(c).Mul(s).Add(o)
+</span>        }
+        <span class="cov0" title="0">if len(m.Normals) &gt; 0 </span>{
+                <span class="cov0" title="0">m.ComputeNormals()
+</span>        }
+}
+</pre>
+		
+		<pre class="file" id="file25" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+// Package objmorph makes 3D shape morphs between two objects,
+// without any point correspondence, by blending their signed
+// distance fields: each object is normalized to the unit cube,
+// converted to a signed distance [Grid] (with the color of the
+// nearest surface point), the two grids are blended in proportion
+// T, and the blended surface is extracted as a mesh, which is
+// written as a .obj file that the xyz renderer (and obj3dsac) loads.
+package objmorph
+
+//go:generate core generate -add-types
+
+import (
+        "fmt"
+        "path/filepath"
+        "strings"
+
+        "cogentcore.org/core/math32"
+)
+
+// MinExtent is the minimum extent of an axis, relative to the
+// largest extent, for anisotropic normalization.
+const MinExtent = 0.1
+
+// Shape is one object loaded for morphing.
+type Shape struct {
+
+        // Obj is the object file, as cat/file.obj relative to the path.
+        Obj string
+
+        // Center is the bounding box center in the original coordinates.
+        Center math32.Vector3
+
+        // Size is the size of the normalized unit cube in the original
+        // coordinates: the largest bounding box extent if not Aniso,
+        // else the extent along each axis.
+        Size math32.Vector3
+
+        // Aniso is whether each axis was normalized separately.
+        Aniso bool
+
+        // Params are the grid parameters used.
+        Params GridParams
+
+        // Grid is the signed distance grid in the normalized frame.
+        Grid *Grid
+}
+
+// LoadShape loads the given object file (cat/file.obj relative to
+// path) and computes its [Grid]. If aniso, each axis is normalized
+// separately (see [Normalize]).
+func LoadShape(path, obj string, aniso bool, gp *GridParams) (*Shape, error) {
+        <span class="cov0" title="0">m, err := LoadObj(filepath.Join(path, obj))
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">sh := &amp;Shape{Obj: obj, Aniso: aniso, Params: *gp}
+</span>        // center before rotating, then normalize the rotated bbox
+        <span class="cov0" title="0">c, s := Normalize(m, aniso, MinExtent)
+        m.Transform(c, s, math32.Vector3{})
+        sh.Center = c
+        sh.Size = math32.Vec3(1, 1, 1).Div(s)
+        sh.Grid = NewGrid(m, gp)
+        return sh, nil</span>
+}
+
+// Name returns the object name without the category and extension.
+func (sh *Shape) Name() string {
+        <span class="cov0" title="0">return strings.TrimSuffix(filepath.Base(sh.Obj), ".obj")
+</span>}
+
+// Morph makes morphs between two objects.
+type Morph struct {
+
+        // Path is the directory with the objects, in cat/file.obj subdirectories.
+        Path string
+
+        // A is the first object (T = 0), as cat/file.obj.
+        A string
+
+        // B is the second object (T = 1), as cat/file.obj.
+        B string
+
+        // Aniso normalizes each axis of the objects separately, so that
+        // both fill the same cube, and the morph interpolates the extent
+        // along each axis. This makes much better morphs between objects
+        // with different aspect ratios (e.g., tall vs. wide).
+        Aniso bool
+
+        // T is the morph proportion: 0 = A, 1 = B.
+        T float32 `min:"0" max:"1" step:"0.05"`
+
+        // Grid has the parameters for the distance grids.
+        Grid GridParams `display:"inline"`
+
+        // SA is the loaded shape A.
+        SA *Shape `display:"-"`
+
+        // SB is the loaded shape B.
+        SB *Shape `display:"-"`
+}
+
+func (mp *Morph) Defaults() {
+        <span class="cov0" title="0">mp.Aniso = true
+        mp.Grid.Defaults()
+</span>}
+
+// Load loads shapes A and B as needed (if not already loaded
+// with the current parameters).
+func (mp *Morph) Load() error {
+        <span class="cov0" title="0">need := func(sh *Shape, obj string) bool </span>{
+                <span class="cov0" title="0">return sh == nil || sh.Obj != obj || sh.Aniso != mp.Aniso || sh.Params != mp.Grid
+</span>        }
+        <span class="cov0" title="0">var err error
+        if need(mp.SA, mp.A) </span>{
+                <span class="cov0" title="0">mp.SA, err = LoadShape(mp.Path, mp.A, mp.Aniso, &amp;mp.Grid)
+                if err != nil </span>{
+                        <span class="cov0" title="0">return err
+</span>                }
+        }
+        <span class="cov0" title="0">if need(mp.SB, mp.B) </span>{
+                <span class="cov0" title="0">mp.SB, err = LoadShape(mp.Path, mp.B, mp.Aniso, &amp;mp.Grid)
+                if err != nil </span>{
+                        <span class="cov0" title="0">return err
+</span>                }
+        }
+        <span class="cov0" title="0">return nil</span>
+}
+
+// Mesh returns the morph mesh at proportion t, in the original
+// coordinate frame interpolated between A and B, so that t = 0
+// and 1 are at the positions and sizes of A and B.
+// Load must have been called.
+func (mp *Morph) Mesh(t float32) *Mesh {
+        <span class="cov0" title="0">g := mp.SA.Grid.Blend(mp.SB.Grid, t)
+        m := g.SurfaceNet()
+        size := mp.SA.Size.MulScalar(1 - t).Add(mp.SB.Size.MulScalar(t))
+        ctr := mp.SA.Center.MulScalar(1 - t).Add(mp.SB.Center.MulScalar(t))
+        m.Transform(math32.Vector3{}, size, ctr)
+        return m
+</span>}
+
+// FileName returns the file name (without extension) for the morph at t:
+// A-B_tNNN, where NNN is the percent of B.
+func (mp *Morph) FileName(t float32) string {
+        <span class="cov0" title="0">return fmt.Sprintf("%s-%s_t%03d", mp.SA.Name(), mp.SB.Name(), int(t*100+0.5))
+</span>}
+
+// Save writes the morph at proportion t to dir, returning the file name.
+func (mp *Morph) Save(dir string, t float32) (string, error) {
+        <span class="cov0" title="0">if err := mp.Load(); err != nil </span>{
+                <span class="cov0" title="0">return "", err
+</span>        }
+        <span class="cov0" title="0">nm := mp.FileName(t)
+        return nm + ".obj", mp.Mesh(t).WriteObj(dir, nm)</span>
+}
+
+// SaveSeries writes morphs at steps of 1/nsteps from 0 to 1 to dir,
+// returning the file names.
+func (mp *Morph) SaveSeries(dir string, nsteps int) ([]string, error) {
+        <span class="cov0" title="0">var fns []string
+        for s := 0; s &lt;= nsteps; s++ </span>{
+                <span class="cov0" title="0">fn, err := mp.Save(dir, float32(s)/float32(nsteps))
+                if err != nil </span>{
+                        <span class="cov0" title="0">return fns, err
+</span>                }
+                <span class="cov0" title="0">fns = append(fns, fn)</span>
+        }
+        <span class="cov0" title="0">return fns, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file26" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+// objmorph is a viewer for 3D object morphs made by blending signed
+// distance fields (see package objmorph). Objects A and B are
+// rendered as in obj3dsac, with the morph at proportion T between
+// them, and morph series can be saved as .obj files. The Overlaps
+// tab lists pairs of objects from different shape categories,
+// sorted by how much their normalized shapes overlap: pairs with
+// higher overlap generally make cleaner morphs.
+package main
+
+import (
+        "fmt"
+        "image"
+        "os"
+        "path/filepath"
+
+        "cogentcore.org/core/base/errors"
+        "cogentcore.org/core/colors"
+        "cogentcore.org/core/core"
+        "cogentcore.org/core/events"
+        "cogentcore.org/core/icons"
+        "cogentcore.org/core/math32"
+        "cogentcore.org/core/styles"
+        "cogentcore.org/core/styles/units"
+        "cogentcore.org/core/tree"
+        "cogentcore.org/core/xyz"
+        "cogentcore.org/core/xyz/xyzcore"
+        "cogentcore.org/lab/plotcore"
+        "cogentcore.org/lab/tensorcore"
+        "github.com/emer/envs/v2/obj3dsac"
+        "github.com/emer/envs/v2/objmorph"
+)
+
+// Alt1Cats is the self-organized shape category of each object
+// category, from axon sims/deepvision rsa.go (Alt1Cats).
+var Alt1Cats = map[string]string{
+        "layercake": "1-vertical", "trafficcone": "1-vertical", "sailboat": "1-vertical",
+        "person": "1-vertical", "guitar": "1-vertical", "tablelamp": "1-vertical",
+        "donut": "2-box", "piano": "2-box", "handgun": "2-box", "elephant": "2-box",
+        "heavycannon": "3-wheels", "trex": "3-wheels", "motorcycle": "3-wheels",
+        "car": "3-wheels", "slrcamera": "3-wheels",
+        "stapler": "4-horiz", "banana": "4-horiz", "fish": "4-horiz",
+        "chair": "6-chair", "doorknob": "7-doorknob",
+}
+
+func main() {
+        <span class="cov0" title="0">gu := &amp;GUI{}
+        if err := gu.Config(); err != nil </span>{
+                <span class="cov0" title="0">fmt.Fprintln(os.Stderr, err)
+                os.Exit(1)
+</span>        }
+        <span class="cov0" title="0">gu.Run()</span>
+}
+
+// GUI is the morph viewer.
+type GUI struct {
+
+        // Morph has the morph parameters, including the objects A and B.
+        Morph objmorph.Morph
+
+        // ViewRot is the initial euler rotation (degrees) of the objects
+        // for viewing. Drag in each view to rotate the camera around the
+        // object, scroll to zoom, and press space to reset the camera.
+        ViewRot math32.Vector2
+
+        // NSteps is the number of morph steps from A to B for Save series.
+        NSteps int
+
+        // SaveDir is the directory to save morph series into.
+        SaveDir string
+
+        // OverlapRes is the grid resolution for computing Overlaps.
+        OverlapRes int
+
+        // OverlapAniso normalizes each axis separately for Overlaps, as
+        // for Morph.Aniso, which removes differences in aspect ratio.
+        // If false, shapes are compared as presented (uniform scaling).
+        OverlapAniso bool
+
+        // NClusters is the number of clusters to cut the category cluster
+        // tree into for Overlaps (0 = number of Alt1 categories).
+        NClusters int
+
+        // Obj is the obj3dsac renderer, used for its object list and
+        // parameters, and for offscreen rendering.
+        Obj obj3dsac.Obj3DSac `display:"-"`
+
+        // Overlaps has the results of the overlaps analysis.
+        Overlaps *Overlaps `display:"-"`
+
+        tmpDir  string
+        body    *core.Body
+        form    *core.Form
+        views   [3]*xyzcore.Scene
+        groups  [3]*xyz.Group
+        labels  [3]*core.Text
+        slider  *core.Slider
+        pairs   *tensorcore.Table
+        cats    *tensorcore.Table
+        plot    *plotcore.Editor
+        summary *core.Text
+        chA     *core.Chooser
+        chB     *core.Chooser
+}
+
+// Config configures the objects and renderer.
+func (gu *GUI) Config() error {
+        <span class="cov8" title="1">gu.Obj.Defaults()
+        if err := gu.Obj.Config(); err != nil </span>{
+                <span class="cov8" title="1">return err
+</span>        }
+        <span class="cov0" title="0">gu.Morph.Defaults()
+        gu.Morph.Path = gu.Obj.Objs.Path
+        gu.Morph.A = "trafficcone/trafficcone_001.obj"
+        gu.Morph.B = "banana/banana_001.obj"
+        gu.Morph.T = 0.5
+        gu.ViewRot.Set(10, 30)
+        gu.NSteps = 10
+        gu.SaveDir = "morphs"
+        gu.OverlapRes = 48
+        gu.Overlaps = &amp;Overlaps{Pairs: newPairsTable()}
+        var err error
+        gu.tmpDir, err = os.MkdirTemp("", "objmorph")
+        return err</span>
+}
+
+// Objects returns the list of objects (training set).
+func (gu *GUI) Objects() []string {
+        <span class="cov0" title="0">return gu.Obj.Objs.FlatTrain
+</span>}
+
+// Run makes and runs the GUI.
+func (gu *GUI) Run() {
+        <span class="cov0" title="0">b := core.NewBody("objmorph")
+        gu.body = b
+        b.AddTopBar(func(bar *core.Frame) </span>{
+                <span class="cov0" title="0">core.NewToolbar(bar).Maker(gu.MakeToolbar)
+</span>        })
+        <span class="cov0" title="0">sp := core.NewSplits(b)
+        gu.form = core.NewForm(sp).SetStruct(gu)
+        gu.form.OnChange(func(e events.Event) </span>{
+                <span class="cov0" title="0">gu.slider.SetValue(gu.Morph.T)
+                gu.Update()
+</span>        })
+        <span class="cov0" title="0">tv := core.NewTabs(sp)
+        mtab, _ := tv.NewTab("Morph")
+        row := core.NewFrame(mtab)
+        row.Styler(func(s *styles.Style) </span>{ <span class="cov0" title="0">s.Grow.Set(1, 1) }</span>)
+        <span class="cov0" title="0">names := []string{"A", "Morph", "B"}
+        for i := range 3 </span>{
+                <span class="cov0" title="0">col := core.NewFrame(row)
+                col.Styler(func(s *styles.Style) </span>{
+                        <span class="cov0" title="0">s.Direction = styles.Column
+                        s.Grow.Set(1, 1)
+</span>                })
+                <span class="cov0" title="0">gu.labels[i] = core.NewText(col).SetText(names[i])
+                sw := xyzcore.NewScene(col)
+                sw.Styler(func(s *styles.Style) </span>{
+                        <span class="cov0" title="0">s.Min.Set(units.Dp(320))
+                        s.Grow.Set(1, 1)
+</span>                })
+                <span class="cov0" title="0">gu.views[i] = sw
+                gu.groups[i] = gu.configView(sw.SceneXYZ())</span>
+        }
+        <span class="cov0" title="0">srow := core.NewFrame(mtab)
+        core.NewText(srow).SetText("T:")
+        gu.slider = core.NewSlider(srow).SetMin(0).SetMax(1).SetStep(0.05).SetValue(gu.Morph.T)
+        gu.slider.Styler(func(s *styles.Style) </span>{ <span class="cov0" title="0">s.Min.X.Dp(600) }</span>)
+        <span class="cov0" title="0">gu.slider.OnChange(func(e events.Event) </span>{
+                <span class="cov0" title="0">gu.Morph.T = gu.slider.Value
+                gu.form.Update()
+                gu.UpdateMorph()
+</span>        })
+
+        <span class="cov0" title="0">otab, _ := tv.NewTab("Overlaps")
+        otv := core.NewTabs(otab)
+        st, _ := otv.NewTab("Summary")
+        gu.summary = core.NewText(st).SetText("Press Overlaps in the toolbar to compute (takes about 10 seconds).")
+        ct, _ := otv.NewTab("Categories")
+        gu.cats = tensorcore.NewTable(ct)
+        clt, _ := otv.NewTab("Cluster")
+        gu.plot = plotcore.NewEditor(clt)
+        pt, _ := otv.NewTab("Pairs")
+        gu.pairs = tensorcore.NewTable(pt).SetTable(gu.Overlaps.Pairs)
+</span>
+        <span class="cov0" title="0">sp.SetSplits(.2, .8)
+        b.OnShow(func(e events.Event) </span>{ <span class="cov0" title="0">gu.Update() }</span>)
+        <span class="cov0" title="0">b.RunMainWindow()</span>
+}
+
+// configView configures the given xyz scene to view objects as
+// obj3dsac renders them, returning the group to load objects into.
+func (gu *GUI) configView(sc *xyz.Scene) *xyz.Group {
+        <span class="cov0" title="0">ob := &amp;gu.Obj
+        sc.Background = colors.Uniform(ob.Background)
+        sc.Camera.FOV = ob.FOV
+        sc.Camera.Pose.Pos = ob.CamPos
+        sc.Camera.LookAt(math32.Vector3{}, math32.Vec3(0, 1, 0))
+        xyz.NewDirectional(sc, "dir", 1, xyz.DirectSun).Pos.Set(0, 1, 1)
+        gp := xyz.NewGroup(sc)
+        gp.SetName("obj-gp")
+        return gp
+</span>}
+
+// MakeToolbar makes the toolbar.
+func (gu *GUI) MakeToolbar(p *tree.Plan) {
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Text) </span>{ <span class="cov0" title="0">w.SetText("A:") }</span>)
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Chooser) </span>{
+                <span class="cov0" title="0">gu.chA = w
+                w.SetEditable(true).SetStrings(gu.Objects()...).SetCurrentValue(gu.Morph.A)
+                w.OnChange(func(e events.Event) </span>{
+                        <span class="cov0" title="0">gu.Morph.A = w.CurrentItem.Value.(string)
+                        gu.Update()
+</span>                })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Text) </span>{ <span class="cov0" title="0">w.SetText("B:") }</span>)
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Chooser) </span>{
+                <span class="cov0" title="0">gu.chB = w
+                w.SetEditable(true).SetStrings(gu.Objects()...).SetCurrentValue(gu.Morph.B)
+                w.OnChange(func(e events.Event) </span>{
+                        <span class="cov0" title="0">gu.Morph.B = w.CurrentItem.Value.(string)
+                        gu.Update()
+</span>                })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Button) </span>{
+                <span class="cov0" title="0">w.SetText("Swap").SetIcon(icons.SwapHoriz).SetTooltip("Swap A and B").
+                        OnClick(func(e events.Event) </span>{
+                                <span class="cov0" title="0">gu.Morph.A, gu.Morph.B = gu.Morph.B, gu.Morph.A
+                                gu.Update()
+</span>                        })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Button) </span>{
+                <span class="cov0" title="0">w.SetText("Update").SetIcon(icons.Update).
+                        SetTooltip("Reload and recompute, resetting the object rotations to ViewRot").
+                        OnClick(func(e events.Event) </span>{
+                                <span class="cov0" title="0">gu.Update()
+</span>                        })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Separator) </span>{<span class="cov0" title="0"></span>})
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Button) </span>{
+                <span class="cov0" title="0">w.SetText("Save series").SetIcon(icons.Save).
+                        SetTooltip("Save NSteps+1 morphs from A to B as .obj files in SaveDir").
+                        OnClick(func(e events.Event) </span>{
+                                <span class="cov0" title="0">fns, err := gu.Morph.SaveSeries(gu.SaveDir, gu.NSteps)
+                                if errors.Log(err) == nil </span>{
+                                        <span class="cov0" title="0">core.MessageSnackbar(gu.body, fmt.Sprintf("Saved %d morphs to %s", len(fns), gu.SaveDir))
+</span>                                }
+                        })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Separator) </span>{<span class="cov0" title="0"></span>})
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Button) </span>{
+                <span class="cov0" title="0">w.SetText("Overlaps").SetIcon(icons.TableChart).
+                        SetTooltip("Compute the shape overlap of all pairs of objects at OverlapRes, average by category, and cluster the categories (takes about 10 seconds)").
+                        OnClick(func(e events.Event) </span>{
+                                <span class="cov0" title="0">core.MessageSnackbar(gu.body, "Computing overlaps...")
+                                go func() </span>{
+                                        <span class="cov0" title="0">ov := gu.ComputeOverlaps(gu.NClusters)
+                                        gu.body.AsyncLock()
+                                        gu.ShowOverlaps(ov)
+                                        gu.body.AsyncUnlock()
+</span>                                }()
+                        })
+        })
+        <span class="cov0" title="0">tree.Add(p, func(w *core.Button) </span>{
+                <span class="cov0" title="0">w.SetText("Load pair").SetIcon(icons.Open).
+                        SetTooltip("Load the pair selected in the Overlaps Pairs table").
+                        OnClick(func(e events.Event) </span>{
+                                <span class="cov0" title="0">gu.LoadPair()
+</span>                        })
+        })
+}
+
+// ShowOverlaps shows the given overlaps results.
+func (gu *GUI) ShowOverlaps(ov *Overlaps) {
+        <span class="cov0" title="0">gu.Overlaps = ov
+        gu.pairs.SetTable(ov.Pairs)
+        gu.pairs.Update()
+        gu.cats.SetTable(ov.Cats)
+        gu.cats.Update()
+        gu.plot.SetTable(ov.Plot)
+        gu.plot.UpdatePlot()
+        gu.summary.SetText(ov.Summary)
+        gu.summary.UpdateRender()
+</span>}
+
+// Update loads A and B, and recomputes and shows the morph.
+func (gu *GUI) Update() {
+        <span class="cov0" title="0">if gu.chA != nil </span>{
+                <span class="cov0" title="0">gu.chA.SetCurrentValue(gu.Morph.A)
+                gu.chB.SetCurrentValue(gu.Morph.B)
+</span>        }
+        <span class="cov0" title="0">if errors.Log(gu.Morph.Load()) != nil </span>{
+                <span class="cov0" title="0">return
+</span>        }
+        <span class="cov0" title="0">gu.showObj(0, filepath.Join(gu.Morph.Path, gu.Morph.A), "A: "+gu.Morph.A, true)
+        gu.showObj(2, filepath.Join(gu.Morph.Path, gu.Morph.B), "B: "+gu.Morph.B, true)
+        gu.updateMorph(true)
+        gu.form.Update()</span>
+}
+
+// UpdateMorph recomputes and shows the morph, keeping its rotation.
+func (gu *GUI) UpdateMorph() {
+        <span class="cov0" title="0">if errors.Log(gu.Morph.Load()) != nil </span>{
+                <span class="cov0" title="0">return
+</span>        }
+        <span class="cov0" title="0">gu.updateMorph(false)</span>
+}
+
+func (gu *GUI) updateMorph(resetRot bool) {
+        <span class="cov0" title="0">m := gu.Morph.Mesh(gu.Morph.T)
+        if errors.Log(m.WriteObj(gu.tmpDir, "view")) != nil </span>{
+                <span class="cov0" title="0">return
+</span>        }
+        <span class="cov0" title="0">gu.showObj(1, filepath.Join(gu.tmpDir, "view.obj"),
+                fmt.Sprintf("Morph T=%.2f: %d tris", gu.Morph.T, len(m.Tris)), resetRot)</span>
+}
+
+// showObj loads the given .obj file into view i, positioned as
+// obj3dsac does, and rotated by ViewRot if resetRot.
+func (gu *GUI) showObj(i int, fname, label string, resetRot bool) {
+        <span class="cov0" title="0">sw := gu.views[i]
+        sc := sw.SceneXYZ()
+        gp := gu.groups[i]
+        gp.DeleteChildren()
+        sc.ResetMeshes()
+        sc.Textures.Reset()
+        err := sc.OpenObj(fname, gp)
+        if sc.IsLive() </span>{
+                <span class="cov0" title="0">sc.Rebuild()
+</span>        }
+        <span class="cov0" title="0">if errors.Log(err) != nil </span>{
+                <span class="cov0" title="0">return
+</span>        }
+        <span class="cov0" title="0">ob := &amp;gu.Obj
+        bb := meshesBBox(sc)
+        xysz := 0.5 * (bb.Max.X + bb.Max.Y) // as in obj3dsac.ObjState.UpdateSize
+        gp.Pose.Pos = math32.Vec3(0, 0, ob.ZOffScale*(ob.ZOffXYtrg-xysz))
+        if resetRot </span>{
+                <span class="cov0" title="0">gp.Pose.SetEulerRotation(gu.ViewRot.X, gu.ViewRot.Y, 0)
+</span>        }
+        <span class="cov0" title="0">gu.labels[i].SetText(label)
+        gu.labels[i].UpdateRender()
+        sw.NeedsRender()</span>
+}
+
+// meshesBBox returns the bounding box of all the (GenMesh) meshes in
+// the scene, from their vertices, which is valid before rendering.
+func meshesBBox(sc *xyz.Scene) math32.Box3 {
+        <span class="cov0" title="0">var bb math32.Box3
+        bb.SetEmpty()
+        for _, ms := range sc.Meshes.Values </span>{
+                <span class="cov0" title="0">gm, ok := ms.(*xyz.GenMesh)
+                if !ok </span>{
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">for v := 0; v+2 &lt; len(gm.Vertex); v += 3 </span>{
+                        <span class="cov0" title="0">bb.ExpandByPoint(math32.Vec3(gm.Vertex[v], gm.Vertex[v+1], gm.Vertex[v+2]))
+</span>                }
+        }
+        <span class="cov0" title="0">return bb</span>
+}
+
+// Render renders the given .obj file offscreen as obj3dsac does,
+// with the object at the center and rotated by ViewRot.
+func (gu *GUI) Render(fname string) (image.Image, error) {
+        <span class="cov0" title="0">ob := &amp;gu.Obj
+        sc := ob.Scene
+        gp := ob.Cur.Group
+        gp.DeleteChildren()
+        sc.ResetMeshes()
+        sc.Textures.Reset()
+        err := sc.OpenObj(fname, gp)
+        sc.Rebuild()
+        sc.UpdateMeshBBox()
+        if err != nil </span>{
+                <span class="cov0" title="0">return nil, err
+</span>        }
+        <span class="cov0" title="0">ob.Cur.UpdateSize(ob)
+        gp.Pose.Pos = math32.Vec3(0, 0, ob.Cur.Zoff)
+        gp.Pose.SetEulerRotation(gu.ViewRot.X, gu.ViewRot.Y, 0)
+        img := sc.RenderGrabImage()
+        if img == nil </span>{
+                <span class="cov0" title="0">return nil, fmt.Errorf("render failed for %s", fname)
+</span>        }
+        <span class="cov0" title="0">return img, nil</span>
+}
+
+// LoadPair loads the pair selected in the Pairs table.
+func (gu *GUI) LoadPair() {
+        <span class="cov0" title="0">dt := gu.Overlaps.Pairs
+        row := gu.pairs.SelectedIndex
+        if row &lt; 0 || row &gt;= dt.NumRows() </span>{
+                <span class="cov0" title="0">core.MessageSnackbar(gu.body, "Select a row in the Overlaps Pairs table first")
+                return
+</span>        }
+        <span class="cov0" title="0">gu.Morph.A = dt.Column("A").StringRow(row, 0)
+        gu.Morph.B = dt.Column("B").StringRow(row, 0)
+        gu.Update()</span>
+}
+</pre>
+		
+		<pre class="file" id="file27" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package main
+
+import (
+        "fmt"
+        "math/bits"
+        "slices"
+        "sort"
+        "strings"
+
+        "cogentcore.org/core/base/errors"
+        "cogentcore.org/lab/stats/cluster"
+        "cogentcore.org/lab/table"
+        "cogentcore.org/lab/tensor"
+        "github.com/emer/envs/v2/objmorph"
+)
+
+// Overlaps has the shape overlap analysis of all the objects.
+type Overlaps struct {
+
+        // Pairs has all pairs of objects in different categories,
+        // sorted by descending overlap.
+        Pairs *table.Table
+
+        // Cats has the mean overlap between categories, as a matrix
+        // with one column per category, along with the Alt1 category
+        // and the Cluster from clustering the matrix. Rows and columns
+        // are in the order of the cluster plot.
+        Cats *table.Table
+
+        // Plot is the cluster plot of the categories.
+        Plot *table.Table
+
+        // ARI is the adjusted Rand index between the Alt1 categories
+        // and the clusters: 1 = identical, 0 = chance.
+        ARI float64
+
+        // Summary is a text summary of the results.
+        Summary string
+}
+
+// newPairsTable returns an empty table for [Overlaps.Pairs].
+func newPairsTable() *table.Table {
+        <span class="cov0" title="0">dt := table.New("Pairs")
+        dt.AddStringColumn("A")
+        dt.AddStringColumn("B")
+        dt.AddStringColumn("AltA")
+        dt.AddStringColumn("AltB")
+        dt.AddFloat32Column("Overlap")
+        return dt
+</span>}
+
+// ComputeOverlaps computes the overlap (intersection over union of
+// the normalized shapes, as presented) of all pairs of objects in
+// the Alt1 categories (normalized per OverlapAniso), averages it by category, and clusters the
+// categories by average linkage on 1 - overlap, into nclust clusters
+// (0 = the number of Alt1 categories).
+func (gu *GUI) ComputeOverlaps(nclust int) *Overlaps {
+        <span class="cov0" title="0">gp := gu.Morph.Grid
+        gp.Res = gu.OverlapRes
+        type shapeBits struct {
+                obj, cat, alt string
+                bits          []uint64
+</span>        }
+        <span class="cov0" title="0">var shapes []*shapeBits
+        for _, obj := range gu.Objects() </span>{
+                <span class="cov0" title="0">cat := strings.Split(obj, "/")[0]
+                alt, ok := Alt1Cats[cat]
+                if !ok </span>{
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">sh, err := objmorph.LoadShape(gu.Morph.Path, obj, gu.OverlapAniso, &amp;gp)
+                if errors.Log(err) != nil </span>{
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">g := sh.Grid
+                bs := make([]uint64, (len(g.Dist)+63)/64)
+                for i := range g.Dist </span>{
+                        <span class="cov0" title="0">if g.Inside(i) </span>{
+                                <span class="cov0" title="0">bs[i/64] |= 1 &lt;&lt; (i % 64)
+</span>                        }
+                }
+                <span class="cov0" title="0">shapes = append(shapes, &amp;shapeBits{obj: obj, cat: cat, alt: alt, bits: bs})</span>
+        }
+        <span class="cov0" title="0">var cats []string
+        for _, sh := range shapes </span>{
+                <span class="cov0" title="0">if !slices.Contains(cats, sh.cat) </span>{
+                        <span class="cov0" title="0">cats = append(cats, sh.cat)
+</span>                }
+        }
+        <span class="cov0" title="0">nc := len(cats)
+        catSum := make([]float64, nc*nc)
+        catN := make([]int, nc*nc)
+        ov := &amp;Overlaps{Pairs: newPairsTable()}
+        dt := ov.Pairs
+        for ai, sa := range shapes </span>{
+                <span class="cov0" title="0">ca := slices.Index(cats, sa.cat)
+                for _, sb := range shapes[ai+1:] </span>{
+                        <span class="cov0" title="0">cb := slices.Index(cats, sb.cat)
+                        in, un := 0, 0
+                        for i, a := range sa.bits </span>{
+                                <span class="cov0" title="0">b := sb.bits[i]
+                                in += bits.OnesCount64(a &amp; b)
+                                un += bits.OnesCount64(a | b)
+</span>                        }
+                        <span class="cov0" title="0">o := 0.0
+                        if un &gt; 0 </span>{
+                                <span class="cov0" title="0">o = float64(in) / float64(un)
+</span>                        }
+                        <span class="cov0" title="0">catSum[ca*nc+cb] += o
+                        catN[ca*nc+cb]++
+                        if ca != cb </span>{
+                                <span class="cov0" title="0">catSum[cb*nc+ca] += o
+                                catN[cb*nc+ca]++
+</span>                        }
+                        <span class="cov0" title="0">if ca == cb </span>{
+                                <span class="cov0" title="0">continue</span>
+                        }
+                        <span class="cov0" title="0">row := dt.NumRows()
+                        dt.SetNumRows(row + 1)
+                        dt.Column("A").SetStringRow(sa.obj, row, 0)
+                        dt.Column("B").SetStringRow(sb.obj, row, 0)
+                        dt.Column("AltA").SetStringRow(sa.alt, row, 0)
+                        dt.Column("AltB").SetStringRow(sb.alt, row, 0)
+                        dt.Column("Overlap").SetFloatRow(o, row, 0)</span>
+                }
+        }
+        <span class="cov0" title="0">dt.SortColumn("Overlap", tensor.Descending)
+</span>
+        // category matrix and clustering
+        <span class="cov0" title="0">catOv := tensor.NewFloat64(nc, nc)
+        dmat := tensor.NewFloat64(nc, nc)
+        for i := range nc </span>{
+                <span class="cov0" title="0">for j := range nc </span>{
+                        <span class="cov0" title="0">o := 0.0
+                        if n := catN[i*nc+j]; n &gt; 0 </span>{
+                                <span class="cov0" title="0">o = catSum[i*nc+j] / float64(n)
+</span>                        }
+                        <span class="cov0" title="0">catOv.Set(o, i, j)
+                        if i != j </span>{
+                                <span class="cov0" title="0">dmat.Set(1-o, i, j)
+</span>                        }
+                }
+        }
+        <span class="cov0" title="0">labels := tensor.NewString(nc)
+        alts := make([]string, nc)
+        for i, c := range cats </span>{
+                <span class="cov0" title="0">alts[i] = Alt1Cats[c]
+                labels.SetString1D(c+" ("+alts[i][:1]+")", i)
+</span>        }
+        <span class="cov0" title="0">root := cluster.Cluster(cluster.Avg, dmat, labels)
+        ov.Plot = table.New("Cluster")
+        cluster.Plot(ov.Plot, root, dmat, labels)
+</span>
+        <span class="cov0" title="0">var altNames []string
+        for _, a := range alts </span>{
+                <span class="cov0" title="0">if !slices.Contains(altNames, a) </span>{
+                        <span class="cov0" title="0">altNames = append(altNames, a)
+</span>                }
+        }
+        <span class="cov0" title="0">sort.Strings(altNames)
+        if nclust &lt;= 0 </span>{
+                <span class="cov0" title="0">nclust = len(altNames)
+</span>        }
+        <span class="cov0" title="0">clust := cutTree(root, nclust, nc)
+        altIdx := make([]int, nc)
+        for i, a := range alts </span>{
+                <span class="cov0" title="0">altIdx[i] = slices.Index(altNames, a)
+</span>        }
+        <span class="cov0" title="0">ov.ARI = adjustedRand(altIdx, clust)
+</span>
+        // order: leaves of the cluster tree, top to bottom
+        <span class="cov0" title="0">order := make([]int, nc)
+        ctr := 0
+        root.Indexes(order, &amp;ctr)
+        ct := table.New("Categories")
+        ct.AddStringColumn("Cat")
+        ct.AddStringColumn("Alt1")
+        ct.AddIntColumn("Cluster")
+        for _, oi := range order </span>{
+                <span class="cov0" title="0">ct.AddFloat32Column(cats[oi])
+</span>        }
+        <span class="cov0" title="0">ct.SetNumRows(nc)
+        for r, oi := range order </span>{
+                <span class="cov0" title="0">ct.Column("Cat").SetStringRow(cats[oi], r, 0)
+                ct.Column("Alt1").SetStringRow(alts[oi], r, 0)
+                ct.Column("Cluster").SetIntRow(clust[oi], r, 0)
+                for _, oj := range order </span>{
+                        <span class="cov0" title="0">ct.Column(cats[oj]).SetFloatRow(catOv.Value(oi, oj), r, 0)
+</span>                }
+        }
+        <span class="cov0" title="0">ov.Cats = ct
+</span>
+        // summary
+        <span class="cov0" title="0">var sb strings.Builder
+        fmt.Fprintf(&amp;sb, "%d objects in %d categories; %d Alt1 categories; %d clusters (average linkage on 1 - mean overlap)\n",
+                len(shapes), nc, len(altNames), nclust)
+        fmt.Fprintf(&amp;sb, "Adjusted Rand index (Alt1 vs. clusters): %.3f\n", ov.ARI)
+        within, between := 0.0, 0.0
+        nw, nb := 0, 0
+        same := 0.0
+        for i := range nc </span>{
+                <span class="cov0" title="0">same += catOv.Value(i, i)
+                for j := range nc </span>{
+                        <span class="cov0" title="0">if i == j </span>{
+                                <span class="cov0" title="0">continue</span>
+                        }
+                        <span class="cov0" title="0">if alts[i] == alts[j] </span>{
+                                <span class="cov0" title="0">within += catOv.Value(i, j)
+                                nw++
+</span>                        } else {
+                                <span class="cov0" title="0">between += catOv.Value(i, j)
+                                nb++
+</span>                        }
+                }
+        }
+        <span class="cov0" title="0">fmt.Fprintf(&amp;sb, "Mean overlap: same category %.3f, same Alt1 (different category) %.3f, different Alt1 %.3f\n",
+                same/float64(nc), within/max(float64(nw), 1), between/max(float64(nb), 1))
+        for c := range nclust </span>{
+                <span class="cov0" title="0">var mem []string
+                for _, oi := range order </span>{
+                        <span class="cov0" title="0">if clust[oi] == c </span>{
+                                <span class="cov0" title="0">mem = append(mem, cats[oi]+" ("+alts[oi]+")")
+</span>                        }
+                }
+                <span class="cov0" title="0">fmt.Fprintf(&amp;sb, "Cluster %d: %s\n", c, strings.Join(mem, ", "))</span>
+        }
+        <span class="cov0" title="0">ov.Summary = sb.String()
+        return ov</span>
+}
+
+// cutTree cuts the cluster tree into k clusters, by repeatedly
+// splitting the cluster with the largest distance, returning the
+// cluster index of each of the n leaves. Clusters are numbered in
+// the order of the leaves in the tree.
+func cutTree(root *cluster.Node, k, n int) []int {
+        <span class="cov0" title="0">nodes := []*cluster.Node{root}
+        for len(nodes) &lt; k </span>{
+                <span class="cov0" title="0">bi := -1
+                for i, nd := range nodes </span>{
+                        <span class="cov0" title="0">if !nd.IsLeaf() &amp;&amp; (bi &lt; 0 || nd.Dist &gt; nodes[bi].Dist) </span>{
+                                <span class="cov0" title="0">bi = i
+</span>                        }
+                }
+                <span class="cov0" title="0">if bi &lt; 0 </span>{
+                        <span class="cov0" title="0">break</span>
+                }
+                <span class="cov0" title="0">kids := nodes[bi].Kids
+                nodes = slices.Replace(nodes, bi, bi+1, kids...)</span>
+        }
+        <span class="cov0" title="0">clust := make([]int, n)
+        for c, nd := range nodes </span>{
+                <span class="cov0" title="0">ix := make([]int, n)
+                ctr := 0
+                nd.Indexes(ix, &amp;ctr)
+                for _, li := range ix[:ctr] </span>{
+                        <span class="cov0" title="0">clust[li] = c
+</span>                }
+        }
+        <span class="cov0" title="0">return clust</span>
+}
+
+// adjustedRand returns the adjusted Rand index between two labelings.
+func adjustedRand(a, b []int) float64 {
+        <span class="cov0" title="0">n := len(a)
+        cont := map[[2]int]int{}
+        ac := map[int]int{}
+        bc := map[int]int{}
+        for i := range n </span>{
+                <span class="cov0" title="0">cont[[2]int{a[i], b[i]}]++
+                ac[a[i]]++
+                bc[b[i]]++
+</span>        }
+        <span class="cov0" title="0">c2 := func(x int) float64 </span>{ <span class="cov0" title="0">return float64(x*(x-1)) / 2 }</span>
+        <span class="cov0" title="0">sij, sa, sb := 0.0, 0.0, 0.0
+        for _, v := range cont </span>{
+                <span class="cov0" title="0">sij += c2(v)
+</span>        }
+        <span class="cov0" title="0">for _, v := range ac </span>{
+                <span class="cov0" title="0">sa += c2(v)
+</span>        }
+        <span class="cov0" title="0">for _, v := range bc </span>{
+                <span class="cov0" title="0">sb += c2(v)
+</span>        }
+        <span class="cov0" title="0">exp := sa * sb / c2(n)
+        mx := 0.5 * (sa + sb)
+        if mx == exp </span>{
+                <span class="cov0" title="0">return 1
+</span>        }
+        <span class="cov0" title="0">return (sij - exp) / (mx - exp)</span>
+}
+</pre>
+		
+		<pre class="file" id="file28" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package objmorph
+
+import (
+        "cogentcore.org/core/math32"
+)
+
+// SurfaceNet extracts the iso-surface of the grid at its Iso level
+// as a triangle mesh, using naive surface nets: one vertex per cell
+// that the surface crosses, at the mean of the edge crossings, and
+// one quad (two triangles) per grid edge that crosses the surface.
+// Vertex colors are interpolated the same way, and normals are
+// area-weighted face normals. The mesh is in the normalized frame.
+func (g *Grid) SurfaceNet() *Mesh {
+        <span class="cov8" title="1">n := g.N
+        nc := n - 1
+        cellIdx := func(i, j, k int) int </span>{ <span class="cov8" title="1">return (k*nc+j)*nc + i }</span>
+        <span class="cov8" title="1">vid := make([]int32, nc*nc*nc)
+        m := &amp;Mesh{}
+        iso := g.Iso
+</span>        // cube corner offsets and the 12 edges between them
+        <span class="cov8" title="1">corners := [8][3]int{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}}
+        edges := [12][2]int{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
+        var cv [8]float32
+        var ci [8]int
+        for k := range nc </span>{
+                <span class="cov8" title="1">for j := range nc </span>{
+                        <span class="cov8" title="1">for i := range nc </span>{
+                                <span class="cov8" title="1">c := cellIdx(i, j, k)
+                                vid[c] = -1
+                                nin := 0
+                                for q, o := range corners </span>{
+                                        <span class="cov8" title="1">idx := g.Index(i+o[0], j+o[1], k+o[2])
+                                        ci[q] = idx
+                                        cv[q] = g.Dist[idx] - iso
+                                        if cv[q] &lt; 0 </span>{
+                                                <span class="cov8" title="1">nin++
+</span>                                        }
+                                }
+                                <span class="cov8" title="1">if nin == 0 || nin == 8 </span>{
+                                        <span class="cov8" title="1">continue</span>
+                                }
+                                <span class="cov8" title="1">var pos, clr math32.Vector3
+                                ne := 0
+                                for _, e := range edges </span>{
+                                        <span class="cov8" title="1">a, b := e[0], e[1]
+                                        if (cv[a] &lt; 0) == (cv[b] &lt; 0) </span>{
+                                                <span class="cov8" title="1">continue</span>
+                                        }
+                                        <span class="cov8" title="1">t := cv[a] / (cv[a] - cv[b])
+                                        oa, ob := corners[a], corners[b]
+                                        pa := math32.Vec3(float32(oa[0]), float32(oa[1]), float32(oa[2]))
+                                        pb := math32.Vec3(float32(ob[0]), float32(ob[1]), float32(ob[2]))
+                                        pos = pos.Add(pa.Add(pb.Sub(pa).MulScalar(t)))
+                                        ca, cb := g.Colors[ci[a]], g.Colors[ci[b]]
+                                        clr = clr.Add(ca.Add(cb.Sub(ca).MulScalar(t)))
+                                        ne++</span>
+                                }
+                                <span class="cov8" title="1">pos = pos.DivScalar(float32(ne))
+                                clr = clr.DivScalar(float32(ne))
+                                p := g.Pos(i, j, k).Add(pos.MulScalar(g.H))
+                                vid[c] = int32(len(m.Verts))
+                                m.Verts = append(m.Verts, p)
+                                m.Colors = append(m.Colors, clr)</span>
+                        }
+                }
+        }
+        // quads for each grid edge crossing the surface: the 4 cells that
+        // share the edge all have vertices.
+        <span class="cov8" title="1">axes := [3][3]int{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
+        for d := range 3 </span>{
+                <span class="cov8" title="1">u, v := (d+1)%3, (d+2)%3
+                eu, ev := axes[u], axes[v]
+                ed := axes[d]
+                out := math32.Vec3(float32(ed[0]), float32(ed[1]), float32(ed[2]))
+                for k := range n </span>{
+                        <span class="cov8" title="1">for j := range n </span>{
+                                <span class="cov8" title="1">for i := range n </span>{
+                                        <span class="cov8" title="1">p := [3]int{i, j, k}
+                                        if p[d] &gt;= nc || p[u] &lt; 1 || p[u] &gt;= nc || p[v] &lt; 1 || p[v] &gt;= nc </span>{
+                                                <span class="cov8" title="1">continue</span>
+                                        }
+                                        <span class="cov8" title="1">in0 := g.Dist[g.Index(i, j, k)] &lt; iso
+                                        in1 := g.Dist[g.Index(i+ed[0], j+ed[1], k+ed[2])] &lt; iso
+                                        if in0 == in1 </span>{
+                                                <span class="cov8" title="1">continue</span>
+                                        }
+                                        <span class="cov8" title="1">cell := func(du, dv int) int32 </span>{
+                                                <span class="cov8" title="1">return vid[cellIdx(i-du*eu[0]-dv*ev[0], j-du*eu[1]-dv*ev[1], k-du*eu[2]-dv*ev[2])]
+</span>                                        }
+                                        <span class="cov8" title="1">c00, c10, c11, c01 := cell(0, 0), cell(1, 0), cell(1, 1), cell(0, 1)
+                                        t1 := [3]int32{c00, c10, c11}
+                                        t2 := [3]int32{c00, c11, c01}
+</span>                                        // orient so that normals point outside: +d if inside at p
+                                        <span class="cov8" title="1">nrm := m.Verts[c10].Sub(m.Verts[c00]).Cross(m.Verts[c11].Sub(m.Verts[c00]))
+                                        dir := out
+                                        if !in0 </span>{
+                                                <span class="cov8" title="1">dir = out.Negate()
+</span>                                        }
+                                        <span class="cov8" title="1">if nrm.Dot(dir) &lt; 0 </span>{
+                                                <span class="cov8" title="1">t1 = [3]int32{c00, c11, c10}
+                                                t2 = [3]int32{c00, c01, c11}
+</span>                                        }
+                                        <span class="cov8" title="1">m.Tris = append(m.Tris, t1, t2)</span>
+                                }
+                        }
+                }
+        }
+        <span class="cov8" title="1">m.ComputeNormals()
+        return m</span>
+}
+
+// ComputeNormals sets per-vertex normals from area-weighted face normals.
+func (m *Mesh) ComputeNormals() {
+        <span class="cov8" title="1">m.Normals = make([]math32.Vector3, len(m.Verts))
+        for _, t := range m.Tris </span>{
+                <span class="cov8" title="1">a, b, c := m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]
+                fn := b.Sub(a).Cross(c.Sub(a))
+                for _, vi := range t </span>{
+                        <span class="cov8" title="1">m.Normals[vi] = m.Normals[vi].Add(fn)
+</span>                }
+        }
+        <span class="cov8" title="1">for i, nv := range m.Normals </span>{
+                <span class="cov8" title="1">if l := nv.Length(); l &gt; 0 </span>{
+                        <span class="cov8" title="1">m.Normals[i] = nv.DivScalar(l)
+</span>                }
+        }
+}
+</pre>
+		
+		<pre class="file" id="file29" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package objmorph
+
+import (
+        "bufio"
+        "fmt"
+        "image"
+        "image/color"
+        "os"
+        "path/filepath"
+
+        "cogentcore.org/core/base/imagex"
+        "cogentcore.org/core/math32"
+)
+
+// PaletteFile is the name of the shared palette texture that
+// colors the faces of written meshes.
+const PaletteFile = "objmorph_palette.png"
+
+// palette texture: 5 bits per channel = 32768 colors, one texel each.
+const (
+        palBits = 5
+        palLev  = 1 &lt;&lt; palBits
+        palW    = 256
+        palH    = palLev * palLev * palLev / palW
+)
+
+// paletteIndex returns the quantized palette index for color c (0-1).
+func paletteIndex(c math32.Vector3) int {
+        <span class="cov8" title="1">q := func(x float32) int </span>{
+                <span class="cov8" title="1">return min(max(int(x*(palLev-1)+0.5), 0), palLev-1)
+</span>        }
+        <span class="cov8" title="1">return (q(c.X)*palLev+q(c.Y))*palLev + q(c.Z)</span>
+}
+
+// PaletteImage returns the palette texture image.
+func PaletteImage() *image.RGBA {
+        <span class="cov8" title="1">img := image.NewRGBA(image.Rect(0, 0, palW, palH))
+        lv := func(x int) uint8 </span>{ <span class="cov8" title="1">return uint8((x*255 + (palLev-1)/2) / (palLev - 1)) }</span>
+        <span class="cov8" title="1">for idx := range palLev * palLev * palLev </span>{
+                <span class="cov8" title="1">b := idx % palLev
+                g := (idx / palLev) % palLev
+                r := idx / (palLev * palLev)
+                img.SetRGBA(idx%palW, idx/palW, color.RGBA{lv(r), lv(g), lv(b), 255})
+</span>        }
+        <span class="cov8" title="1">return img</span>
+}
+
+// paletteUV returns the texture coordinates of the center of the
+// texel for palette index idx, given the y flip in the xyz texture shader.
+func paletteUV(idx int) (u, v float32) {
+        <span class="cov8" title="1">x, y := idx%palW, idx/palW
+        return (float32(x) + 0.5) / palW, 1 - (float32(y)+0.5)/palH
+</span>}
+
+// WriteObj writes the mesh (which must have per-vertex Colors) to
+// dir/name.obj and dir/name.mtl, with each face colored by the mean
+// of its vertex colors, via the shared [PaletteFile] texture,
+// which is written to dir if it does not exist.
+func (m *Mesh) WriteObj(dir, name string) error {
+        <span class="cov0" title="0">if err := os.MkdirAll(dir, 0755); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">pfn := filepath.Join(dir, PaletteFile)
+        if _, err := os.Stat(pfn); err != nil </span>{
+                <span class="cov0" title="0">if err := imagex.Save(PaletteImage(), pfn); err != nil </span>{
+                        <span class="cov0" title="0">return err
+</span>                }
+        }
+        <span class="cov0" title="0">mtl := fmt.Sprintf("newmtl morph\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nmap_Kd %s\n", PaletteFile)
+        if err := os.WriteFile(filepath.Join(dir, name+".mtl"), []byte(mtl), 0644); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">f, err := os.Create(filepath.Join(dir, name+".obj"))
+        if err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">defer f.Close()
+        w := bufio.NewWriter(f)
+        fmt.Fprintf(w, "# objmorph\nmtllib %s.mtl\n", name)
+        for _, p := range m.Verts </span>{
+                <span class="cov0" title="0">fmt.Fprintf(w, "v %.5g %.5g %.5g\n", p.X, p.Y, p.Z)
+</span>        }
+        <span class="cov0" title="0">for _, nv := range m.Normals </span>{
+                <span class="cov0" title="0">fmt.Fprintf(w, "vn %.4g %.4g %.4g\n", nv.X, nv.Y, nv.Z)
+</span>        }
+        // one vt per palette color used
+        <span class="cov0" title="0">vts := map[int]int{}
+        ftex := make([]int, len(m.Tris))
+        for ti, t := range m.Tris </span>{
+                <span class="cov0" title="0">c := m.Colors[t[0]].Add(m.Colors[t[1]]).Add(m.Colors[t[2]]).DivScalar(3)
+                pi := paletteIndex(c)
+                vi, ok := vts[pi]
+                if !ok </span>{
+                        <span class="cov0" title="0">vi = len(vts) + 1
+                        vts[pi] = vi
+                        u, v := paletteUV(pi)
+                        fmt.Fprintf(w, "vt %.6g %.6g\n", u, v)
+</span>                }
+                <span class="cov0" title="0">ftex[ti] = vi</span>
+        }
+        <span class="cov0" title="0">fmt.Fprintf(w, "g morph\nusemtl morph\n")
+        hasN := len(m.Normals) == len(m.Verts)
+        for ti, t := range m.Tris </span>{
+                <span class="cov0" title="0">tx := ftex[ti]
+                if hasN </span>{
+                        <span class="cov0" title="0">fmt.Fprintf(w, "f %d/%d/%d %d/%d/%d %d/%d/%d\n", t[0]+1, tx, t[0]+1, t[1]+1, tx, t[1]+1, t[2]+1, tx, t[2]+1)
+</span>                } else {
+                        <span class="cov0" title="0">fmt.Fprintf(w, "f %d/%d %d/%d %d/%d\n", t[0]+1, tx, t[1]+1, tx, t[2]+1, tx)
+</span>                }
+        }
+        <span class="cov0" title="0">return w.Flush()</span>
+}
+</pre>
+		
+		<pre class="file" id="file30" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -6364,7 +8553,7 @@ func (sc *Saccade) Step() {
 }
 </pre>
 		
-		<pre class="file" id="file22" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file31" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -6419,7 +8608,7 @@ func main() {
 }
 </pre>
 		
-		<pre class="file" id="file23" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file32" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -6558,7 +8747,7 @@ func (ev *XYHDEnv) setPats(pj map[string]*patJSON) {
 }
 </pre>
 		
-		<pre class="file" id="file24" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file33" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -7265,7 +9454,7 @@ func (ev *XYHDEnv) ActGen() int {
 }
 </pre>
 		
-		<pre class="file" id="file25" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file34" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
