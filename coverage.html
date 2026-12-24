@@ -93,7 +93,7 @@
 				
 				<option value="file18">github.com/emer/envs/v2/obj3dsac/env.go (12.8%)</option>
 				
-				<option value="file19">github.com/emer/envs/v2/obj3dsac/obj3dsac.go (10.5%)</option>
+				<option value="file19">github.com/emer/envs/v2/obj3dsac/obj3dsac.go (10.2%)</option>
 				
 				<option value="file20">github.com/emer/envs/v2/obj3dsac/obj3dsac/main.go (0.0%)</option>
 				
@@ -107,25 +107,27 @@
 				
 				<option value="file25">github.com/emer/envs/v2/objmorph/morph.go (0.0%)</option>
 				
-				<option value="file26">github.com/emer/envs/v2/objmorph/objmorph/gen.go (0.0%)</option>
+				<option value="file26">github.com/emer/envs/v2/objmorph/objmorph/controls.go (0.0%)</option>
 				
-				<option value="file27">github.com/emer/envs/v2/objmorph/objmorph/main.go (1.3%)</option>
+				<option value="file27">github.com/emer/envs/v2/objmorph/objmorph/gen.go (0.0%)</option>
 				
-				<option value="file28">github.com/emer/envs/v2/objmorph/objmorph/overlaps.go (0.0%)</option>
+				<option value="file28">github.com/emer/envs/v2/objmorph/objmorph/main.go (1.3%)</option>
 				
-				<option value="file29">github.com/emer/envs/v2/objmorph/surfnet.go (100.0%)</option>
+				<option value="file29">github.com/emer/envs/v2/objmorph/objmorph/overlaps.go (0.0%)</option>
 				
-				<option value="file30">github.com/emer/envs/v2/objmorph/write.go (26.4%)</option>
+				<option value="file30">github.com/emer/envs/v2/objmorph/surfnet.go (100.0%)</option>
 				
-				<option value="file31">github.com/emer/envs/v2/saccade/saccade.go (91.5%)</option>
+				<option value="file31">github.com/emer/envs/v2/objmorph/write.go (26.4%)</option>
 				
-				<option value="file32">github.com/emer/envs/v2/saccade/saccade/main.go (0.0%)</option>
+				<option value="file32">github.com/emer/envs/v2/saccade/saccade.go (91.5%)</option>
 				
-				<option value="file33">github.com/emer/envs/v2/xyhdenv/io.go (16.4%)</option>
+				<option value="file33">github.com/emer/envs/v2/saccade/saccade/main.go (0.0%)</option>
 				
-				<option value="file34">github.com/emer/envs/v2/xyhdenv/xyhdenv.go (81.0%)</option>
+				<option value="file34">github.com/emer/envs/v2/xyhdenv/io.go (16.4%)</option>
 				
-				<option value="file35">github.com/emer/envs/v2/xyhdenv/xyhdenv/main.go (0.0%)</option>
+				<option value="file35">github.com/emer/envs/v2/xyhdenv/xyhdenv.go (81.0%)</option>
+				
+				<option value="file36">github.com/emer/envs/v2/xyhdenv/xyhdenv/main.go (0.0%)</option>
 				
 				</select>
 			</div>
@@ -644,7 +646,7 @@ const ValenceN Valence = 2
 
 var _ValenceValueMap = map[string]Valence{`Pos`: 0, `Neg`: 1}
 
-var _ValenceDescMap = map[Valence]string{0: ``, 1: ``}
+var _ValenceDocMap = map[Valence]string{0: ``, 1: ``}
 
 var _ValenceMap = map[Valence]string{0: `Pos`, 1: `Neg`}
 
@@ -663,8 +665,8 @@ func (i Valence) Int64() int64 { <span class="cov0" title="0">return int64(i) }<
 // SetInt64 sets the Valence value from an int64.
 func (i *Valence) SetInt64(in int64) { <span class="cov0" title="0">*i = Valence(in) }</span>
 
-// Desc returns the description of the Valence value.
-func (i Valence) Desc() string { <span class="cov0" title="0">return enums.Desc(i, _ValenceDescMap) }</span>
+// Doc returns the description of the Valence value.
+func (i Valence) Doc() string { <span class="cov0" title="0">return enums.Doc(i, _ValenceDocMap) }</span>
 
 // ValenceValues returns all possible values for the type Valence.
 func ValenceValues() []Valence { <span class="cov0" title="0">return _ValenceValues }</span>
@@ -689,7 +691,7 @@ const TickTypesN TickTypes = 5
 
 var _TickTypesValueMap = map[string]TickTypes{`Pre`: 0, `CS`: 1, `Maint`: 2, `US`: 3, `Post`: 4}
 
-var _TickTypesDescMap = map[TickTypes]string{0: `Pre is before the CS`, 1: `CS is CS onset`, 2: `Maint is after CS before US`, 3: `US is the US`, 4: `Post is after the US`}
+var _TickTypesDocMap = map[TickTypes]string{0: `Pre is before the CS`, 1: `CS is CS onset`, 2: `Maint is after CS before US`, 3: `US is the US`, 4: `Post is after the US`}
 
 var _TickTypesMap = map[TickTypes]string{0: `Pre`, 1: `CS`, 2: `Maint`, 3: `US`, 4: `Post`}
 
@@ -708,8 +710,8 @@ func (i TickTypes) Int64() int64 { <span class="cov0" title="0">return int64(i) 
 // SetInt64 sets the TickTypes value from an int64.
 func (i *TickTypes) SetInt64(in int64) { <span class="cov0" title="0">*i = TickTypes(in) }</span>
 
-// Desc returns the description of the TickTypes value.
-func (i TickTypes) Desc() string { <span class="cov0" title="0">return enums.Desc(i, _TickTypesDescMap) }</span>
+// Doc returns the description of the TickTypes value.
+func (i TickTypes) Doc() string { <span class="cov0" title="0">return enums.Doc(i, _TickTypesDocMap) }</span>
 
 // TickTypesValues returns all possible values for the type TickTypes.
 func TickTypesValues() []TickTypes { <span class="cov0" title="0">return _TickTypesValues }</span>
@@ -849,7 +851,7 @@ func (ev *CondEnv) Init(ridx int) {
         <span class="cov0" title="0">randx.InitSysRand(&amp;ev.Rand, ev.RunRandSeed*(int64(ridx)+1))
         run := AllRuns[ev.RunName]
         ev.CurRun = *run
-        ev.RunDesc = run.Desc
+        ev.RunDesc = run.Doc
         ev.Run.Set(ridx)
         ev.Condition.Init()
         ev.Condition.Max = run.NConds()
@@ -866,7 +868,7 @@ func (ev *CondEnv) InitCond() {
         run.Name = ev.RunName
         cnm, cond := run.Cond(ev.Condition.Cur)
         ev.CondName = cnm
-        ev.CondDesc = cond.Desc
+        ev.CondDesc = cond.Doc
         ev.Block.Init()
         ev.Block.Max = cond.NBlocks
         ev.Sequence.Init()
@@ -1173,7 +1175,7 @@ type Run struct {
         Name string
 
         // Description
-        Desc string
+        Doc string
 
         // name of condition for weights file to load prior to starting -- allows faster testing but weights may be out of date
         Weights string
@@ -1251,41 +1253,41 @@ func init() {
 
 var AllRuns = map[string]*Run{
         "PosAcq_A100": {
-                Desc:  "Standard positive valence acquisition: A = 100%",
+                Doc:   "Standard positive valence acquisition: A = 100%",
                 Cond1: "PosAcq_A100",
         },
         "PosExt_A0": {
-                Desc:  "extinguish positive valence: A_NR_Pos -- typically use after some amount of PosAcq_A100",
+                Doc:   "extinguish positive valence: A_NR_Pos -- typically use after some amount of PosAcq_A100",
                 Cond1: "PosExt_A0",
         },
         "PosAcqExt_A100Wts": {
-                Desc:    "Load weights of acquisition A 100%, go directly to extinguish -- must save weights from PosAcq_A100 first",
+                Doc:     "Load weights of acquisition A 100%, go directly to extinguish -- must save weights from PosAcq_A100 first",
                 Weights: "PosAcq_A100",
                 Cond1:   "PosExt_A0",
         },
         "PosAcqExt_A100_A0": {
-                Desc:  "Standard positive valence acquisition: A = 100%, then extinction A0",
+                Doc:   "Standard positive valence acquisition: A = 100%, then extinction A0",
                 Cond1: "PosAcq_A100",
                 Cond2: "PosExt_A0",
         },
         "PosAcq_A100B50": {
-                Desc:  "Standard positive valence acquisition: A = 100%, B = 50%",
+                Doc:   "Standard positive valence acquisition: A = 100%, B = 50%",
                 Cond1: "PosAcq_A100B50",
         },
         "PosAcq_A100B0": {
-                Desc:  "Standard positive valence acquisition: A = 100%, B = 0%",
+                Doc:   "Standard positive valence acquisition: A = 100%, B = 0%",
                 Cond1: "PosAcq_A100B0",
         },
         "PosExt_A0B0": {
-                Desc:  "extinguish positive valence: A_NR_Pos, B_NR_Pos",
+                Doc:   "extinguish positive valence: A_NR_Pos, B_NR_Pos",
                 Cond1: "PosExt_A0B0",
         },
         "PosAcq_A50": {
-                Desc:  "A = 50%",
+                Doc:   "A = 50%",
                 Cond1: "PosAcq_A50",
         },
         "PosAcq_ACycle100_50_0_Blk10": {
-                Desc:  "A transitions: 100%, 50%, 0%, 50%, 100% for 10 blocks each",
+                Doc:   "A transitions: 100%, 50%, 0%, 50%, 100% for 10 blocks each",
                 Cond1: "PosAcq_A100",
                 Cond2: "PosAcq_A50_Blk10",
                 Cond3: "PosExt_A0_Blk10",
@@ -1293,7 +1295,7 @@ var AllRuns = map[string]*Run{
                 Cond5: "PosAcq_A100_Blk10",
         },
         "PosAcq_ACycle100_50_0_Blk20": {
-                Desc:  "A transitions: 100%, 50%, 0%, 50%, 100% for 20 blocks each",
+                Doc:   "A transitions: 100%, 50%, 0%, 50%, 100% for 20 blocks each",
                 Cond1: "PosAcq_A100",
                 Cond2: "PosAcq_A50_Blk20",
                 Cond3: "PosExt_A0_Blk20",
@@ -1301,176 +1303,176 @@ var AllRuns = map[string]*Run{
                 Cond5: "PosAcq_A100_Blk20",
         },
         "PosAcqExt_A100B50_A0B0": {
-                Desc:  "positive valence acquisition A=100%, B=50%, then extinguish A, B = 0%",
+                Doc:   "positive valence acquisition A=100%, B=50%, then extinguish A, B = 0%",
                 Cond1: "PosAcq_A100B50",
                 Cond2: "PosExt_A0B0",
         },
         "PosAcqExt_A100B50_Wts": {
-                Desc:    "Load weights of acquisition A = 100%, B = 50%, go directly to extinguish -- must save weights from PosAcq_A100B50",
+                Doc:     "Load weights of acquisition A = 100%, B = 50%, go directly to extinguish -- must save weights from PosAcq_A100B50",
                 Weights: "PosAcq_A100B50",
                 Cond1:   "PosExt_A0B0",
         },
         "PosAcqExtAcq_A100B50_A0B0_A100B50": {
-                Desc:  "Full cycle: acq, ext, acq, A=100%, B=50%, then extinguish, then acq again, marked as ReAcq",
+                Doc:   "Full cycle: acq, ext, acq, A=100%, B=50%, then extinguish, then acq again, marked as ReAcq",
                 Cond1: "PosAcq_A100B50",
                 Cond2: "PosExt_A0B0",
                 Cond3: "PosReAcq_A100B50",
         },
         "PosAcqExtAcq_A100_A0_A100": {
-                Desc:  "Full cycle: acq, ext, acq, A=100%, then extinguish, then acq again, marked as ReAcq",
+                Doc:   "Full cycle: acq, ext, acq, A=100%, then extinguish, then acq again, marked as ReAcq",
                 Cond1: "PosAcq_A100",
                 Cond2: "PosExt_A0",
                 Cond3: "PosReAcq_A100",
         },
         "PosAcqExt_A100B100": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcq_A100B100",
                 Cond2: "PosExt_A0B0",
         },
         "PosAcq_A100B25": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcq_A100B25",
         },
         "NegAcq_D100": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcq_D100",
         },
         "NegAcq_D100E25": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcq_D100E25",
         },
         "NegAcqMag": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcqMag",
         },
         "PosAcqMag": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcqMag",
         },
         "NegAcqExt_D100": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcq_D100",
                 Cond2: "NegExt_D0",
         },
         "NegExt_D0": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegExt_D0",
         },
         "NegExt_D100Wts": {
-                Desc:    "Load weights of negative acquisition D 100%, go directly to extinguish -- must save weights from NegAcq_D100 first",
+                Doc:     "Load weights of negative acquisition D 100%, go directly to extinguish -- must save weights from NegAcq_D100 first",
                 Weights: "NegAcq_D100",
                 Cond1:   "NegExt_D0",
         },
         "NegAcqExt_D100E25": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcq_D100E25",
                 Cond2: "NegExt_D0E0",
         },
         "NegExt_D0E0": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegExt_D0E0",
         },
         "PosCondInhib": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcq_cxA",
                 Cond2: "PosCondInhib",
                 Cond3: "PosCondInhib_test",
         },
         "PosSecondOrderCond": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcqPreSecondOrder",
                 Cond2: "PosSecondOrderCond",
         },
         "PosBlocking": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosBlocking_A_train",
                 Cond2: "PosBlocking",
                 Cond3: "PosBlocking_test",
         },
         "PosBlocking2": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosBlocking_A_train",
                 Cond2: "PosBlocking",
                 Cond3: "PosBlocking2_test",
         },
         "NegCondInhib": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcq_D100E25",
                 Cond2: "NegCondInh",
                 Cond3: "NegCondInh_test",
         },
         "AbaRenewal": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcq_cxA",
                 Cond2: "PosExtinct_cxB",
                 Cond3: "PosRenewal_cxA",
         },
         "NegBlocking": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegBlocking_E_train",
                 Cond2: "NegBlocking",
                 Cond3: "NegBlocking_test",
         },
         "PosSum_test": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosSumAcq",
                 Cond2: "PosSumCondInhib",
                 Cond3: "PosSum_test",
         },
         "NegSum_test": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegSumAcq",
                 Cond2: "NegSumCondInhib",
                 Cond3: "NegSum_test",
         },
         "UnblockingValue": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "Unblocking_train",
                 Cond2: "UnblockingValue",
                 Cond3: "UnblockingValue_test",
         },
         "UnblockingIdentity": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "Unblocking_trainUS",
                 Cond2: "UnblockingIdentity",
                 Cond3: "UnblockingIdentity_test",
         },
         "Overexpect": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "Overexpect_train",
                 Cond2: "OverexpectCompound",
                 Cond3: "Overexpect_test",
         },
         "PosMagChange": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcqMag",
                 Cond2: "PosAcqMagChange",
                 Cond3: "Overexpect_test",
         },
         "NegMagChange": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "NegAcqMag",
                 Cond2: "NegAcqMagChange",
         },
         "PosNeg": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosOrNegAcq",
         },
         "PosAcqEarlyUSTest": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosAcq_A100B50",
                 Cond2: "PosAcqEarlyUS_test",
         },
         "PosOrNegAcq": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "PosOrNegAcq",
         },
         "PosCondInhib_test": {
-                Desc:  "For debugging",
+                Doc:   "For debugging",
                 Cond1: "PosCondInhib_test",
         },
         "US0": {
-                Desc:  "",
+                Doc:   "",
                 Cond1: "US0",
         },
 }
@@ -2205,7 +2207,7 @@ type FWorld struct {
         Name string
 
         // description of this environment
-        Desc string
+        Doc string
 
         // size of 2D world
         Size math32.Vector2i
@@ -2372,7 +2374,7 @@ func (ev *FWorld) Label() string { <span class="cov0" title="0">return ev.Name }
 // Config configures the world
 func (ev *FWorld) Config(ntrls int) {
         <span class="cov8" title="1">ev.Name = "Demo"
-        ev.Desc = "Example world with basic food / water / eat / drink actions"
+        ev.Doc = "Example world with basic food / water / eat / drink actions"
         ev.Mats = []string{"Empty", "Wall", "Food", "Water", "FoodWas", "WaterWas"}
         ev.BarrierIdx = 1
         ev.Acts = []string{"Stay", "Left", "Right", "Forward", "Backward", "Eat", "Drink"}
@@ -5431,6 +5433,15 @@ type Obj3DSac struct {
         // Train uses the training set of objects if true, else test.
         Train bool
 
+        // ObjFiles, if set, is the list of objects to present instead of
+        // the Objs training or test set, as cat/file.obj relative to
+        // ObjFilesPath. The category can be a pair of categories,
+        // as catA-catB (e.g., for morphs between objects).
+        ObjFiles []string
+
+        // ObjFilesPath is the directory for ObjFiles.
+        ObjFilesPath string
+
         // Sequential presents objects in sequential order; else permuted.
         Sequential bool
 
@@ -5563,10 +5574,21 @@ func (ob *Obj3DSac) ConfigScene() {
 
 // ObjList returns the object list to use (Train or Test)
 func (ob *Obj3DSac) ObjList() []string {
+        <span class="cov0" title="0">if len(ob.ObjFiles) &gt; 0 </span>{
+                <span class="cov0" title="0">return ob.ObjFiles
+</span>        }
         <span class="cov0" title="0">if ob.Train </span>{
                 <span class="cov0" title="0">return ob.Objs.FlatTrain
 </span>        }
         <span class="cov0" title="0">return ob.Objs.FlatTest</span>
+}
+
+// ObjPath returns the directory for the objects in ObjList.
+func (ob *Obj3DSac) ObjPath() string {
+        <span class="cov0" title="0">if len(ob.ObjFiles) &gt; 0 </span>{
+                <span class="cov0" title="0">return ob.ObjFilesPath
+</span>        }
+        <span class="cov0" title="0">return ob.Objs.Path</span>
 }
 
 // Init restarts counters
@@ -5577,7 +5599,7 @@ func (ob *Obj3DSac) Init() {
         ob.Sac.Init()
 </span>}
 
-// OpenObj opens object from file path, relative to Objs.Path,
+// OpenObj opens object from file path, relative to ObjPath,
 // replacing any existing object.
 func (ob *Obj3DSac) OpenObj(obj string) error {
         <span class="cov0" title="0">sc := ob.Scene
@@ -5989,8 +6011,10 @@ type ObjState struct {
         Group *xyz.Group `display:"-"`
 }
 
-// Open loads the given object (cat/file.obj, relative to ob.Objs.Path)
+// Open loads the given object (cat/file.obj, relative to ob.ObjPath)
 // into Group, and initializes the rotation parameters for it.
+// The y_rot_mirror category property allows a random 180 degree
+// rotation; for a catA-catB pair of categories, both must allow it.
 // Any existing children of Group should already have been deleted.
 // After all objects are loaded, the caller must call Scene.Rebuild
 // and then [ObjState.UpdateSize].
@@ -5998,10 +6022,13 @@ func (os *ObjState) Open(ob *Obj3DSac, obj string) error {
         <span class="cov0" title="0">os.Obj = obj
         os.Cat = strings.Split(obj, "/")[0]
         sc := ob.Scene
-        err := errors.Log(sc.OpenObj(filepath.Join(ob.Objs.Path, obj), os.Group))
-        ymirv, _ := ob.Objs.CatProp(os.Cat, "y_rot_mirror")
-        ymir := ymirv != 0
-        yflip := randx.BoolP(.5, ob.Rand)
+        err := errors.Log(sc.OpenObj(filepath.Join(ob.ObjPath(), obj), os.Group))
+        ymir := true
+        for _, cat := range strings.Split(os.Cat, "-") </span>{
+                <span class="cov0" title="0">ymirv, _ := ob.Objs.CatProp(cat, "y_rot_mirror")
+                ymir = ymir &amp;&amp; ymirv != 0
+</span>        }
+        <span class="cov0" title="0">yflip := randx.BoolP(.5, ob.Rand)
         if ymir &amp;&amp; yflip </span>{
                 <span class="cov0" title="0">os.InitRot.Y = 180
 </span>        } else {
@@ -7195,6 +7222,109 @@ func (mp *Morph) SaveSeries(dir string, nsteps int) ([]string, error) {
 package main
 
 import (
+        "os"
+        "path"
+        "path/filepath"
+
+        "cogentcore.org/core/base/fsx"
+        "cogentcore.org/lab/table"
+        "cogentcore.org/lab/tensor"
+        "github.com/emer/envs/v2/objmorph"
+)
+
+// GenControls makes the controls for the morphs in the given directory, as
+// listed in its IndexFile: the objects A and B of each morph pair by
+// themselves, i.e., at T = 0 and 1. There are two sets, each used in the same
+// way as the morphs, with its own IndexFile:
+//
+//   - morphs_orig has only an IndexFile, for the original objects in mp.Path.
+//
+//   - morphs_remesh has the objects made in the same way as the morphs, with
+//     the distance grids, to separate the effects of that from those of the
+//     morphing. Each object is only there once, in its category directory.
+//
+// Each pair has its own rows, with its categories A and B. As the Obj must be
+// unique, and start with catA-catB/ as for the morphs, it is a path of the
+// form catA-catB/../cat/file.obj, relative to the directory of the IndexFile.
+// The number of rows of each index is returned.
+func GenControls(mp *objmorph.Morph, morphs string) (int, error) {
+        <span class="cov0" title="0">morphs = filepath.Clean(morphs)
+        origDir, remeshDir := morphs+"_orig", morphs+"_remesh"
+        objs, err := filepath.Rel(origDir, mp.Path)
+        if err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
+        <span class="cov0" title="0">src := table.New("Morphs")
+        if err := src.OpenCSV(fsx.Filename(filepath.Join(morphs, IndexFile)), tensor.Tab); err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
+        <span class="cov0" title="0">orig, remesh := table.New("Orig"), table.New("Remesh")
+        strs := []string{"Obj", "A", "B", "CatA", "CatB", "AltA", "AltB"}
+        for _, ix := range []*table.Table{orig, remesh} </span>{
+                <span class="cov0" title="0">for _, nm := range strs </span>{
+                        <span class="cov0" title="0">ix.AddStringColumn(nm)
+</span>                }
+                <span class="cov0" title="0">ix.AddFloat32Column("T")
+                ix.AddFloat32Column("Overlap")</span>
+        }
+        <span class="cov0" title="0">add := func(ix *table.Table, row, t int, obj string) </span>{
+                <span class="cov0" title="0">r := ix.NumRows()
+                ix.SetNumRows(r + 1)
+                ix.Column("Obj").SetStringRow(obj, r, 0)
+                for _, nm := range strs[1:] </span>{
+                        <span class="cov0" title="0">ix.Column(nm).SetStringRow(src.Column(nm).StringRow(row, 0), r, 0)
+</span>                }
+                <span class="cov0" title="0">ix.Column("T").SetFloatRow(float64(t), r, 0)
+                ix.Column("Overlap").SetFloatRow(src.Column("Overlap").FloatRow(row, 0), r, 0)</span>
+        }
+
+        <span class="cov0" title="0">done := map[string]bool{} // pairs and objects
+        for row := range src.NumRows() </span>{
+                <span class="cov0" title="0">str := func(nm string) string </span>{ <span class="cov0" title="0">return src.Column(nm).StringRow(row, 0) }</span>
+                <span class="cov0" title="0">pair := str("A") + " " + str("B")
+                if done[pair] </span>{
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">done[pair] = true
+                for t, obj := range []string{str("A"), str("B")} </span>{
+                        <span class="cov0" title="0">if !done[obj] </span>{
+                                <span class="cov0" title="0">done[obj] = true
+                                if err := remeshObj(mp, obj, remeshDir); err != nil </span>{
+                                        <span class="cov0" title="0">return 0, err
+</span>                                }
+                        }
+                        <span class="cov0" title="0">key := str("CatA") + "-" + str("CatB") + "/../"
+                        add(orig, row, t, key+filepath.ToSlash(objs)+"/"+obj)
+                        add(remesh, row, t, key+obj)</span>
+                }
+        }
+        <span class="cov0" title="0">if err := os.MkdirAll(origDir, 0755); err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
+        <span class="cov0" title="0">if err := orig.SaveCSV(fsx.Filename(filepath.Join(origDir, IndexFile)), tensor.Tab, table.Headers); err != nil </span>{
+                <span class="cov0" title="0">return 0, err
+</span>        }
+        <span class="cov0" title="0">return remesh.NumRows(), remesh.SaveCSV(fsx.Filename(filepath.Join(remeshDir, IndexFile)), tensor.Tab, table.Headers)</span>
+}
+
+// remeshObj writes the given object (cat/file.obj in mp.Path) to dir, with the
+// same name, made as for a morph with T = 0 (which does not depend on B).
+func remeshObj(mp *objmorph.Morph, obj, dir string) error {
+        <span class="cov0" title="0">mp.A, mp.B = obj, obj
+        if err := mp.Load(); err != nil </span>{
+                <span class="cov0" title="0">return err
+</span>        }
+        <span class="cov0" title="0">return mp.Mesh(0).WriteObj(filepath.Join(dir, path.Dir(obj)), mp.SA.Name())</span>
+}
+</pre>
+		
+		<pre class="file" id="file27" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package main
+
+import (
         "fmt"
         "os"
         "path/filepath"
@@ -7308,7 +7438,7 @@ func objCat(obj string) string {
 </span>}
 </pre>
 		
-		<pre class="file" id="file27" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file28" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -7362,7 +7492,8 @@ func main() {
         dir := flag.String("dir", "morphs", "directory to save generated morphs into")
         nper := flag.Int("nper", 1, "number of object pairs per category pair")
         alt := flag.Bool("alt", false, "only generate pairs of categories in different Alt1 categories")
-        res := flag.Int("res", 0, "grid resolution (0 = default: 64 for -gen, which is plenty at the rendered size)")
+        res := flag.Int("res", 0, "grid resolution (0 = default: 64 for -gen and -controls, which is plenty at the rendered size)")
+        ctrl := flag.String("controls", "", "generate the controls (the objects of each pair by themselves) for the morphs in the given directory, into directories with _orig and _remesh added to its name, without the GUI")
         flag.Parse()
 </span>
         <span class="cov0" title="0">gu := &amp;GUI{}
@@ -7373,10 +7504,19 @@ func main() {
         <span class="cov0" title="0">if *res &gt; 0 </span>{
                 <span class="cov0" title="0">gu.Morph.Grid.Res = *res
 </span>        }
-        <span class="cov0" title="0">if *gen </span>{
-                <span class="cov0" title="0">if *res == 0 </span>{
-                        <span class="cov0" title="0">gu.Morph.Grid.Res = 64
+        <span class="cov0" title="0">if (*gen || *ctrl != "") &amp;&amp; *res == 0 </span>{
+                <span class="cov0" title="0">gu.Morph.Grid.Res = 64
+</span>        }
+        <span class="cov0" title="0">if *ctrl != "" </span>{
+                <span class="cov0" title="0">n, err := GenControls(&amp;gu.Morph, *ctrl)
+                if err != nil </span>{
+                        <span class="cov0" title="0">fmt.Fprintln(os.Stderr, err)
+                        os.Exit(1)
 </span>                }
+                <span class="cov0" title="0">fmt.Printf("generated %d controls in %s_orig and _remesh\n", n, filepath.Clean(*ctrl))
+                return</span>
+        }
+        <span class="cov0" title="0">if *gen </span>{
                 <span class="cov0" title="0">gn := &amp;GenParams{}
                 gn.Defaults()
                 gn.Dir = *dir
@@ -7739,7 +7879,7 @@ func (gu *GUI) Render(fname string) (image.Image, error) {
 // LoadPair loads the pair selected in the Pairs table.
 func (gu *GUI) LoadPair() {
         <span class="cov0" title="0">dt := gu.Overlaps.Pairs
-        row := gu.pairs.SelectedIndex
+        row := gu.pairs.SelectedIndex()
         if row &lt; 0 || row &gt;= dt.NumRows() </span>{
                 <span class="cov0" title="0">core.MessageSnackbar(gu.body, "Select a row in the Overlaps Pairs table first")
                 return
@@ -7750,7 +7890,7 @@ func (gu *GUI) LoadPair() {
 }
 </pre>
 		
-		<pre class="file" id="file28" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file29" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8046,7 +8186,7 @@ func adjustedRand(a, b []int) float64 {
 }
 </pre>
 		
-		<pre class="file" id="file29" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file30" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8179,7 +8319,7 @@ func (m *Mesh) ComputeNormals() {
 }
 </pre>
 		
-		<pre class="file" id="file30" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file31" style="display: none">// Copyright (c) 2026, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8297,7 +8437,7 @@ func (m *Mesh) WriteObj(dir, name string) error {
 }
 </pre>
 		
-		<pre class="file" id="file31" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file32" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8713,7 +8853,7 @@ func (sc *Saccade) Step() {
 }
 </pre>
 		
-		<pre class="file" id="file32" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file33" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8768,7 +8908,7 @@ func main() {
 }
 </pre>
 		
-		<pre class="file" id="file33" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file34" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8907,7 +9047,7 @@ func (ev *XYHDEnv) setPats(pj map[string]*patJSON) {
 }
 </pre>
 		
-		<pre class="file" id="file34" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file35" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
@@ -8932,7 +9072,7 @@ type XYHDEnv struct {
         Name string
 
         // description of this environment
-        Desc string
+        Doc string
 
         // update display -- turn off to make it faster
         Disp bool
@@ -9074,7 +9214,7 @@ func (ev *XYHDEnv) Label() string { <span class="cov0" title="0">return ev.Name 
 // Config configures the world
 func (ev *XYHDEnv) Config(ntrls int) {
         <span class="cov8" title="1">ev.Name = "Demo"
-        ev.Desc = "Example world with xy coordinate system and head direction"
+        ev.Doc = "Example world with xy coordinate system and head direction"
         ev.Mats = []string{"Empty", "Wall"}
         ev.BarrierIdx = 1
         ev.Acts = []string{"Left", "Right", "Forward"}
@@ -9614,7 +9754,7 @@ func (ev *XYHDEnv) ActGen() int {
 }
 </pre>
 		
-		<pre class="file" id="file35" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
+		<pre class="file" id="file36" style="display: none">// Copyright (c) 2020, The Emergent Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
